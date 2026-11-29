@@ -57,7 +57,9 @@ npm run build
 ```
 
 `npm run check` runs the full set, including the supply-chain and release
-checks CI runs.
+checks CI runs. Read the output, not just the exit code: a build warning, such
+as the declaration bundler reporting a type that public types reference but no
+entry exports, is a failure to fix before committing.
 
 ## Commits
 
