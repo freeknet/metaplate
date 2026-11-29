@@ -531,7 +531,10 @@ Relative paths resolve against `cwd` (default `process.cwd()`), and a
 `file:` URL is read as is. The file's size is checked against `maxBytes`
 before it is read. Format and size errors name the file. On a serverless
 host, include the file in the function bundle, as for
-[fonts](fonts.md).
+[fonts](fonts.md). Under `metaplate render`, both record the file's contents
+for the card being rendered, so
+[`--incremental`](render-cli.md#files-a-card-reads) renders that card again
+when the file changes.
 
 This replaces the boilerplate in Next's
 [`opengraph-image` docs](https://nextjs.org/docs/app/api-reference/file-conventions/metadata/opengraph-image#using-nodejs-runtime-with-local-assets),

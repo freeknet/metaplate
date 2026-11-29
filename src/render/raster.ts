@@ -179,13 +179,28 @@ export function satoriFrames<Copy, Variant extends string>(
   };
 }
 
+/** Files a card draws that `metaplate render --incremental` should watch. */
+export type RenderInputsOption<Copy> = {
+  /**
+   * The files a card reads at render time without a Metaplate reader, such
+   * as a product photo whose path the copy names and the component reads
+   * with `fs`. `metaplate render` hashes each file's contents into the card's
+   * manifest entry, and `--incremental` renders the card again when one
+   * changes. Relative paths resolve against the directory the command runs
+   * in; a `file:` URL is read as is. Files read through `readImageAsset` and
+   * `fileImageLoader` from `metaplate/assets` are recorded without being
+   * listed here. Only `metaplate render` calls it.
+   */
+  inputs?: (copy: Copy) => readonly (string | URL)[];
+};
+
 export type RasterPlateDefinition<Copy, Variant extends string = string> = SvgOgDefinition<Copy, Variant> & {
   resvg?: Pick<ResvgRenderOptions, "fitTo" | "crop">;
   headers?: HeadersInit;
   output?: OutputEncoder;
   etag?: boolean | "sha256";
   guards?: RasterRenderGuards;
-};
+} & RenderInputsOption<Copy>;
 
 function assertDimensionPreservingResvgOptions(
   options: Pick<ResvgRenderOptions, "fitTo" | "crop"> | undefined,
@@ -287,6 +302,9 @@ export function createRasterPlate<Copy, Variant extends string = string>(
   allowedGuards: readonly RenderGuardName[] = [...LAYOUT_GUARD_NAMES, "blank"],
 ) {
   assertRenderGuards(definition.guards, allowedGuards, "this renderer");
+  if (definition.inputs !== undefined && typeof definition.inputs !== "function") {
+    throw new TypeError("inputs must be a function returning the file paths a card reads: (copy) => paths");
+  }
   const checksBlank = guardLevel(definition.guards, "blank") !== "off";
   assertResponseHeaderConfiguration(definition.headers, Boolean(definition.etag));
   const contentType = outputContentType(definition.output);
@@ -341,6 +359,7 @@ export function createRasterPlate<Copy, Variant extends string = string>(
         languageFonts: definition.languageFonts,
         resvg: definition.resvg,
         output: definition.output,
+        inputs: definition.inputs,
         // Guard levels decide which renders succeed, so a stricter guard
         // must not let --incremental reuse a card it would now refuse.
         guards: definition.guards,
@@ -476,6 +495,8 @@ export function createRasterPlate<Copy, Variant extends string = string>(
       artifact,
       response,
       fingerprint,
+      /** The files `inputs` names for `copy`; empty without the option. */
+      inputs: (copy: Copy): readonly (string | URL)[] => definition.inputs?.(copy) ?? [],
       cached,
     };
   }

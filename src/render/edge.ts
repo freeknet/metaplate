@@ -5,6 +5,7 @@ import {
   createRasterPlate,
   fetchShapedView,
   satoriFrames,
+  type RenderInputsOption,
   type ResvgRenderOptions,
 } from "./raster.js";
 import type { RasterRenderGuards } from "./guards.js";
@@ -89,7 +90,7 @@ export type EdgeResvgOptions = Omit<ResvgRenderOptions, "font" | "logLevel"> & {
   wasm?: EdgeWasmSource;
 };
 
-export type EdgeOgDefinition<Copy, Variant extends string = string> = SvgOgDefinition<Copy, Variant> & {
+export type EdgeOgDefinition<Copy, Variant extends string = string> = SvgOgDefinition<Copy, Variant> & RenderInputsOption<Copy> & {
   /** Resvg rendering controls and the `@resvg/resvg-wasm` module. */
   resvg?: EdgeResvgOptions;
   /**
