@@ -445,8 +445,10 @@ Some things to decide for a set this size:
   those records in `pages`, and give the page's metadata the picture's URL.
 - **Rebuilds often?** [`--incremental`](render-cli.md#incremental-builds) skips cards
   whose copy and plate are unchanged, but it needs the previous files and manifest on
-  disk, so use it instead of the scratch directory, in place. It cannot see a file the
-  plate reads for itself, so raise `revision` when one changes.
+  disk, so use it instead of the scratch directory, in place. It re-renders a card
+  whose `readImageAsset` photo changed; a file the plate reads with plain `fs` needs
+  the plate's [`inputs`](render-cli.md#files-a-card-reads) option, or a raised
+  `revision` when it changes.
 - **Privacy.** A card puts text in a public image that crawlers keep. Filter anything
   embargoed out of `copy`, not just out of the page.
 

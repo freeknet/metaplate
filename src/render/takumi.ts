@@ -27,6 +27,7 @@ import {
   type FrameRequest,
   type FrameSource,
   type OutputEncoder,
+  type RenderInputsOption,
 } from "./raster.js";
 import type { SatoriFont, SvgOgDefinition } from "./svg.js";
 
@@ -103,7 +104,7 @@ export type TakumiRenderGuards = Omit<RasterRenderGuards, "avoid"> & {
 export type TakumiOgDefinition<Copy, Variant extends string = string> = Omit<
   SvgOgDefinition<Copy, Variant>,
   "satori" | "guards"
-> & {
+> & RenderInputsOption<Copy> & {
   /** Takumi controls. */
   takumi?: TakumiOptions;
   /** Headers added to Web Responses returned by `response` and `fetchable`. */

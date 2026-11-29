@@ -428,7 +428,8 @@ One entry of the manifest written for
       "bytes": 14853,
       "sha256": "9c30c52b62d368f585ef08665d49a9a3c6c3ab8791c731b1d8e178f514bdaf3a",
       "verified": true,
-      "inputHash": "7eed8a15e1d9154e163bde353b53893b7aead494f9d12ab83db8f9d4acdeb282"
+      "inputHash": "7eed8a15e1d9154e163bde353b53893b7aead494f9d12ab83db8f9d4acdeb282",
+      "inputs": []
     }
   ]
 }
@@ -447,6 +448,7 @@ One entry of the manifest written for
 | `bytes`, `sha256` | Length and lowercase hex SHA-256 of the file as read back from disk. |
 | `verified` | Whether `verifyImage` checked the file (`false` only when `format` is `null`). |
 | `inputHash` | Lowercase hex SHA-256 of everything known to determine the bytes (see [Incremental builds](#incremental-builds)), or `null` when the plate has no `fingerprint()` or the copy cannot be serialized. Added within schema version 1. |
+| `inputs` | The files the image read while it rendered, sorted by path, each with the lowercase hex SHA-256 of its contents (see [Files a card reads](#files-a-card-reads)). A path is relative to the directory the command ran in, with `/` separators, or absolute for a file outside it. Added within schema version 1. |
 
 Images appear in declaration order: jobs, then pages, then the default size
 before each variant.
@@ -496,22 +498,57 @@ manifest entry records an `inputHash`: the SHA-256 of
   renders again rather than reusing the file.
 
 With `--incremental`, an image is reused, not rendered, only when its
-`inputHash` equals the one in the previous manifest **and** the file on disk
+`inputHash` equals the one in the previous manifest **and** every file in its
+`inputs` still has the SHA-256 that manifest recorded **and** the file on disk
 still has the byte length and SHA-256 that manifest recorded **and** it still
 passes `verifyImage`. Anything else renders: a new or edited page, a changed
-plate, a file edited or deleted since the last build, an entry from before
-`inputHash` existed, or a manifest that cannot be read (which prints a warning
+plate, an image file the card draws that was edited or deleted, an output file
+edited or deleted since the last build, an entry from before `inputHash` or
+`inputs` existed, or a manifest that cannot be read (which prints a warning
 and renders everything). A reused entry is recorded with the plate's current
 URL, versioned as the page's `version` or the plate's `version: "copy"`
 says, so changing `origin`, `basePath`, or a version token does not force a
 render. Without the
 flag, every image renders, as before.
 
-What the hash cannot see is the limit. A function's source text does not
-include what it imports or closes over: a component that calls a helper from
-another file, or reads a theme object defined elsewhere, renders differently
-when that helper changes while its own text stays the same. Images fetched at
-render time (an `<img src>` URL, an `emoji` loader's network source) are not
+### Files a card reads
+
+Copy and code are not the only inputs: a card can draw an artwork file or a
+product photo that changes while its path stays the same. `metaplate render`
+records the files each card reads, with the SHA-256 of their contents, in that
+card's `inputs`, and `--incremental` renders the card again when one of them
+changes or disappears:
+
+- **Through `metaplate/assets`.** Every `readImageAsset` and `fileImageLoader`
+  call made while a card renders records the file for that card, including a
+  `fileImageLoader` call answered from memory. A file read while the render
+  module loads, such as a logo read at its top level, is recorded for every
+  card.
+- **With plain `fs`.** List the files in the plate's `inputs` option, which
+  receives the card's copy. Relative paths resolve against the directory the
+  command runs in; a `file:` URL is read as is. A listed file that cannot be read
+  fails that card.
+
+```js
+const og = createNodeOg({
+  // The component reads public/<copy.image> itself.
+  inputs: (copy) => [`public/${copy.image}`],
+  // ...
+});
+```
+
+Fonts are covered already: the plate's fingerprint hashes the bytes `fonts()`
+returns.
+
+### What the hash cannot see
+
+A function's source text does not include what it imports or closes over: a
+component that calls a helper from another file, or reads a theme object
+defined elsewhere, renders differently when that helper changes while its own
+text stays the same. Images fetched at render time (an `<img src>` URL, a
+`remoteImageLoader` or `fetchImageLoader` image, an `emoji` loader's network
+source), files read with plain `fs` that `inputs` does not list, and the files
+of installed packages that `emoji` and `languageFonts` loaders read are not
 hashed either. Set the plate's `revision` to name the version of everything
 outside the component, and change it when any of that changes:
 

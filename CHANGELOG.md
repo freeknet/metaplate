@@ -5,6 +5,26 @@ All notable changes to Metaplate are documented in this file. The project uses
 
 ## [Unreleased]
 
+### Fixed
+
+- `metaplate render --incremental` reused a card after an image file it draws
+  changed under the same path, including one read through `fileImageLoader`.
+  Each manifest entry now has an `inputs` list: every file read through
+  `readImageAsset` or `fileImageLoader` while that card rendered (or while the
+  render module loaded, which counts for every card), with the SHA-256 of its
+  contents. `--incremental` reuses a card only while each of those files still
+  has that hash. Entries written by earlier versions have no `inputs`, so the
+  first `--incremental` build after upgrading renders every image.
+
+### Added
+
+- An `inputs: (copy) => paths` option for `createNodeOg`, `createEdgeOg`, and
+  `createTakumiOg`: files a card reads with plain `fs`, such as a product photo
+  whose path the copy names. `metaplate render` hashes them into the card's
+  `inputs`, so `--incremental` renders it again when one changes. A listed file
+  that cannot be read fails that card. Plates gain a matching `inputs(copy)`
+  member, and the option's source is part of `fingerprint()`.
+
 ## [0.9.0] - 2026-11-26
 
 ### Added
