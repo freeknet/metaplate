@@ -448,7 +448,7 @@ One entry of the manifest written for
 | `bytes`, `sha256` | Length and lowercase hex SHA-256 of the file as read back from disk. |
 | `verified` | Whether `verifyImage` checked the file (`false` only when `format` is `null`). |
 | `inputHash` | Lowercase hex SHA-256 of everything known to determine the bytes (see [Incremental builds](#incremental-builds)), or `null` when the plate has no `fingerprint()` or the copy cannot be serialized. Added within schema version 1. |
-| `inputs` | The files the image read while it rendered, sorted by path, each with the lowercase hex SHA-256 of its contents (see [Files a card reads](#files-a-card-reads)). A path is relative to the directory the command ran in, with `/` separators, or absolute for a file outside it. Added within schema version 1. |
+| `inputs` | The files the image read while it rendered, sorted by path, each with the lowercase hex SHA-256 of its contents (see [Files a card reads](#files-a-card-reads)). A path is relative to the directory the command ran in, with `/` separators and `../` for a file outside it; only a file on another Windows drive keeps an absolute path. Added within schema version 1. |
 
 Images appear in declaration order: jobs, then pages, then the default size
 before each variant.
@@ -523,7 +523,10 @@ changes or disappears:
   call made while a card renders records the file for that card, including a
   `fileImageLoader` call answered from memory. A file read while the render
   module loads, such as a logo read at its top level, is recorded for every
-  card.
+  card. Each card has to make the call: a promise the plate caches itself, such
+  as `logo ??= readImageAsset("logo.svg")` inside the component, records the
+  file only for the card that created it. Share a file between cards with
+  `fileImageLoader`, read it at the module's top level, or list it in `inputs`.
 - **With plain `fs`.** List the files in the plate's `inputs` option, which
   receives the card's copy. Relative paths resolve against the directory the
   command runs in; a `file:` URL is read as is. A listed file that cannot be read
