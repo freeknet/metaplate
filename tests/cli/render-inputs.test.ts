@@ -5,7 +5,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { fileImageLoader, readImageAsset } from "../../src/assets.js";
-import { installRenderInputRecorder, renderInputRecorder } from "../../src/core/render-inputs.js";
+import { addRenderInputListener, renderInputRecorder } from "../../src/core/render-inputs.js";
 import { fontsourceFontLoader } from "../../src/fonts.js";
 import { createNodeOg } from "../../src/node.js";
 import {
@@ -179,7 +179,10 @@ describe("render inputs", () => {
     const notArray = drawingPlate(async () => undefined, { inputs: (() => "photo.png") as never });
     expect(JSON.stringify((await build(dir, notArray.plate, [PAGES[0]!]))[0])).toContain("inputs must return an array of file paths");
     const notPath = drawingPlate(async () => undefined, { inputs: (() => [42]) as never });
-    expect(JSON.stringify((await build(dir, notPath.plate, [PAGES[0]!]))[0])).toContain("inputs must return file paths or file: URLs");
+    expect(JSON.stringify((await build(dir, notPath.plate, [PAGES[0]!]))[0])).toContain("inputs must return file paths or file: URLs; received 42");
+    // A value JSON cannot write is still named, not replaced by JSON's own error.
+    const bigint = drawingPlate(async () => undefined, { inputs: (() => [10n]) as never });
+    expect(JSON.stringify((await build(dir, bigint.plate, [PAGES[0]!]))[0])).toContain("inputs must return file paths or file: URLs; received 10");
   });
 
   it("records a file read before rendering, as at a module's top level, for every card", async () => {
@@ -193,31 +196,66 @@ describe("render inputs", () => {
         await readImageAsset(path.join(outside, "shared.svg"));
       });
       const images = succeeded(await build(dir, plate, PAGES, { tracker }));
-      // A file outside the project keeps its absolute path.
+      // A file outside the project is written relative to it, never as this
+      // machine's absolute path.
+      const shared = path.relative(dir, path.join(outside, "shared.svg")).split(path.sep).join("/");
+      expect(shared).toMatch(/^\.\.\//);
       expect(images.map((image) => image.inputs.map((input) => input.path))).toEqual([
-        [path.join(outside, "shared.svg"), "art/scene.svg", "logo.svg"].sort(),
-        [path.join(outside, "shared.svg"), "logo.svg"].sort(),
+        [shared, "art/scene.svg", "logo.svg"],
+        [shared, "logo.svg"],
       ]);
+      expect(JSON.stringify(images)).not.toContain(outside);
     } finally {
       tracker.dispose();
     }
     expect(renderInputRecorder()).toBeUndefined();
   });
 
-  it("installs the recorder only while rendering, restoring any it replaced", async () => {
+  it("keeps the reads of renders running at once in one process apart", async () => {
+    const dir = await project({ "a.svg": square("red"), "b.svg": square("blue"), "logo.svg": square("green") });
+    const first = new RenderInputTracker();
+    const second = new RenderInputTracker();
+    try {
+      // Read outside any card: shared by both renders.
+      await readImageAsset("logo.svg", { cwd: dir });
+      const reads = (name: string) => drawingPlate(() => readImageAsset(name, { cwd: dir })).plate;
+      const [one, two] = await Promise.all([
+        build(dir, reads("a.svg"), [{ route: "/one", copy: {} }], { tracker: first }),
+        build(dir, reads("b.svg"), [{ route: "/two", copy: {} }], { tracker: second }),
+      ]);
+      expect(succeeded(one)[0]!.inputs.map((input) => input.path)).toEqual(["a.svg", "logo.svg"]);
+      expect(succeeded(two)[0]!.inputs.map((input) => input.path)).toEqual(["b.svg", "logo.svg"]);
+
+      // One render finishing leaves the other one listening.
+      first.dispose();
+      expect(renderInputRecorder()).toBeDefined();
+      const three = await build(dir, reads("a.svg"), [{ route: "/three", copy: {} }], { tracker: second });
+      expect(succeeded(three)[0]!.inputs.map((input) => input.path)).toEqual(["a.svg", "logo.svg"]);
+    } finally {
+      first.dispose();
+      second.dispose();
+    }
     expect(renderInputRecorder()).toBeUndefined();
-    const seen: string[] = [];
-    const uninstall = installRenderInputRecorder((file) => seen.push(file));
+  });
+
+  it("listens only while rendering, beside any other listener", async () => {
+    expect(renderInputRecorder()).toBeUndefined();
+    const shared: string[] = [];
+    const stop = addRenderInputListener({
+      claim: () => false,
+      shared: (file) => shared.push(file),
+    });
     try {
       const dir = await project({ "logo.svg": square("red") });
       const { plate } = drawingPlate(() => readImageAsset("logo.svg", { cwd: dir }));
-      succeeded(await build(dir, plate, [PAGES[0]!]));
-      // renderFiles's own recorder took the read, and put the outer one back.
-      expect(seen).toEqual([]);
+      const [image] = succeeded(await build(dir, plate, [PAGES[0]!]));
+      // The render claimed its card's read, so it was not shared.
+      expect(image!.inputs.map((input) => input.path)).toEqual(["logo.svg"]);
+      expect(shared).toEqual([]);
       await readImageAsset("logo.svg", { cwd: dir });
-      expect(seen).toEqual([path.join(dir, "logo.svg")]);
+      expect(shared).toEqual([path.join(dir, "logo.svg")]);
     } finally {
-      uninstall();
+      stop();
     }
     expect(renderInputRecorder()).toBeUndefined();
   });

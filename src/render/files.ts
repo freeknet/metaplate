@@ -11,7 +11,7 @@ import { verifyPlateImage } from "../verify/social-verification.js";
 import { assertVersionToken } from "../metadata/image-version.js";
 import { copyIdentity, taggedSerialize } from "../core/stable-hash.js";
 import { projectFilePath } from "../core/project-path.js";
-import { installRenderInputRecorder } from "../core/render-inputs.js";
+import { addRenderInputListener } from "../core/render-inputs.js";
 import { METAPLATE_VERSION } from "../core/version.js";
 import type { SocialMetaInput } from "../metadata/meta-tags.js";
 import type { SocialMetaOptions } from "../metadata/page-tags.js";
@@ -146,8 +146,9 @@ export type PlannedImage = {
 /** One file an image read while it rendered, and the SHA-256 of its contents then. */
 export type RenderInput = {
   /**
-   * POSIX path relative to the directory the command ran in, or an absolute
-   * path for a file outside it.
+   * POSIX path relative to the directory the command ran in (with `../` for
+   * a file outside it), or an absolute path for a file on another Windows
+   * drive.
    */
   path: string;
   sha256: string;
@@ -758,11 +759,16 @@ async function writeImage(
 export class RenderInputTracker {
   readonly #scope = new AsyncLocalStorage<Map<string, string>>();
   readonly #shared = new Map<string, string>();
-  readonly #uninstall: () => void;
+  readonly #stop: () => void;
 
   constructor() {
-    this.#uninstall = installRenderInputRecorder((file, sha256) => {
-      addInput(this.#scope.getStore() ?? this.#shared, file, sha256);
+    this.#stop = addRenderInputListener({
+      claim: (file, sha256) => {
+        const card = this.#scope.getStore();
+        if (card !== undefined) addInput(card, file, sha256);
+        return card !== undefined;
+      },
+      shared: (file, sha256) => addInput(this.#shared, file, sha256),
     });
   }
 
@@ -777,9 +783,9 @@ export class RenderInputTracker {
     return { result, files };
   }
 
-  /** Removes the recorder; later reads are not recorded. */
+  /** Stops listening; later reads are not recorded. */
   dispose(): void {
-    this.#uninstall();
+    this.#stop();
   }
 }
 
@@ -790,6 +796,15 @@ export class RenderInputTracker {
  */
 function addInput(files: Map<string, string>, file: string, sha256: string): void {
   if (!files.has(file)) files.set(file, sha256);
+}
+
+/** Names a rejected value in an error message, for values JSON cannot write too. */
+function describeValue(value: unknown): string {
+  try {
+    return JSON.stringify(value) ?? String(value);
+  } catch {
+    return String(value);
+  }
 }
 
 /** Reads and hashes input files once per run, however many images name them. */
@@ -822,7 +837,7 @@ class InputDigests {
     if (!Array.isArray(named)) throw new TypeError("inputs must return an array of file paths");
     for (const file of named as unknown[]) {
       if (!(typeof file === "string" && file !== "") && !(file instanceof URL)) {
-        throw new TypeError(`inputs must return file paths or file: URLs; received ${JSON.stringify(file)}`);
+        throw new TypeError(`inputs must return file paths or file: URLs; received ${describeValue(file)}`);
       }
       const target = projectFilePath(file, this.root, "input");
       const digest = await this.digest(target);
@@ -832,13 +847,17 @@ class InputDigests {
     return files;
   }
 
-  /** Manifest entries for `files`: paths relative to the root where possible, sorted. */
+  /**
+   * Manifest entries for `files`, sorted: paths relative to the root, with
+   * `../` for a file outside it, so the manifest names no machine's directory
+   * layout. Only a file on another Windows drive keeps its absolute path.
+   */
   entries(files: ReadonlyMap<string, string>): RenderInput[] {
     return [...files]
       .map(([file, digest]) => {
         const relative = path.relative(this.root, file);
-        const inside = relative !== "" && isInside(this.root, file);
-        return { path: inside ? relative.split(path.sep).join("/") : file, sha256: digest };
+        const portable = relative !== "" && !path.isAbsolute(relative);
+        return { path: portable ? relative.split(path.sep).join("/") : file, sha256: digest };
       })
       .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   }
