@@ -13,7 +13,7 @@ import type { SvgOgDefinition } from "./svg.js";
 import { webSha256 } from "../core/stable-hash.js";
 import type { SatoriRender } from "./svg-plate.js";
 
-export type { RenderedPixels } from "./raster.js";
+export type { RenderedPixels, RenderInputsOption } from "./raster.js";
 
 export {
   MEMORY_RENDER_CACHE_DEFAULTS,

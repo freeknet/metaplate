@@ -31,7 +31,7 @@ import {
 } from "./raster.js";
 import type { SatoriFont, SvgOgDefinition } from "./svg.js";
 
-export type { OutputEncoder, RenderedPixels } from "./raster.js";
+export type { OutputEncoder, RenderedPixels, RenderInputsOption } from "./raster.js";
 
 export {
   MEMORY_RENDER_CACHE_DEFAULTS,

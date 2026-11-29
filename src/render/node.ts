@@ -28,6 +28,7 @@ export type {
   EncoderFormat,
   OutputEncoder,
   RenderedPixels,
+  RenderInputsOption,
   ResvgRenderOptions,
 } from "./raster.js";
 
