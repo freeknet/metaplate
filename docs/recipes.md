@@ -450,7 +450,9 @@ Some things to decide for a set this size:
   the plate's [`inputs`](render-cli.md#files-a-card-reads) option, or a raised
   `revision` when it changes.
 - **Privacy.** A card puts text in a public image that crawlers keep. Filter anything
-  embargoed out of `copy`, not just out of the page.
+  embargoed out of `copy`, not just out of the page. The manifest also lists the path of
+  every image file a card read, so pass `--manifest` outside `--out` if those names are
+  private.
 
 ## A remote image that may be missing
 

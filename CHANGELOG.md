@@ -16,7 +16,14 @@ All notable changes to Metaplate are documented in this file. The project uses
   render module loaded, which counts for every card), with the SHA-256 of its
   contents. `--incremental` reuses a card only while each of those files still
   has that hash. Entries written by earlier versions have no `inputs`, so the
-  first `--incremental` build after upgrading renders every image.
+  first `--incremental` build after upgrading renders every image. A second
+  render in the same process, such as `runCli` called twice, still counts the
+  files the render module read at its top level, which it does not read again;
+  and a card is not reused when this run's top-level reads differ from the ones
+  its entry recorded.
+- `--incremental` now hashes the installed `takumi-js` version with the other
+  renderer peers, so upgrading Takumi renders `metaplate/takumi` plates again
+  instead of reusing every card.
 
 ### Added
 
@@ -24,8 +31,13 @@ All notable changes to Metaplate are documented in this file. The project uses
   `createTakumiOg`: files a card reads with plain `fs`, such as a product photo
   whose path the copy names. `metaplate render` hashes them into the card's
   `inputs`, so `--incremental` renders it again when one changes. A listed file
-  that cannot be read fails that card. Plates gain a matching `inputs(copy)`
-  member, and the option's source is part of `fingerprint()`.
+  that cannot be read fails that card, with the reason and where relative paths
+  resolve; a URL written as a string is refused, since it would be read as a
+  path. Plates gain a matching `inputs(copy)` member, the option's source is
+  part of `fingerprint()`, and `RenderInputsOption` is exported from
+  `metaplate/node`, `metaplate/edge`, and `metaplate/takumi`. The optional
+  `RenderablePlate.inputs` lets a hand-written render-module plate declare the
+  same.
 
 ### Changed
 
@@ -35,8 +47,10 @@ All notable changes to Metaplate are documented in this file. The project uses
   baselines to device pixels, as Chrome does, so a card can differ from its 0.63
   rendering by about a pixel; 0.64.1 also moves Satori to a patched `fflate`.
   The tests that pin each render guard to Satori's real behavior pass on it.
-  Run `npm install satori@0.64`
-  to move an existing project.
+  Run `npm install satori@0.64` to move an existing project.
+- Development tooling moves `cross-spawn` to 7.1.2 (GHSA-ghv9-86vm-4v8m) and
+  `minimatch` to 11.0.10, and the `minimatch` override floor rises to
+  `^11.0.10`. Development-only; the published package has no dependencies.
 
 ## [0.9.0] - 2026-11-26
 
