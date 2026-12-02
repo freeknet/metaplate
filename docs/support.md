@@ -1,6 +1,22 @@
 # Framework and runtime support
 
 Which frameworks and runtimes each entry point supports, and the release evidence behind each claim.
+For a step-by-step guide to one framework or host, start from
+[Integrations](integrations.md).
+
+## Status levels
+
+Every guide states one of these levels at the top, and the table below gives
+the evidence for it. A guide never claims a higher level than this page.
+
+| Level | Meaning |
+| --- | --- |
+| **Hosted-certified** | The packed tarball was deployed to the real provider on a dated production deployment, and every image was fetched and verified. The evidence is in `deployment-evidence.json`. |
+| **Locally certified** | The packed tarball goes through the framework's real build and production server in the release gate, and the served images and page tags are verified. No hosted deployment is claimed. |
+| **Runtime-certified** | The packed tarball imports, renders, and serves a `Response` on the runtime in CI, without a framework adapter. |
+| **Recipe** | Written from the framework's official documentation and Metaplate's public API. Nothing in the release gate runs it; check it with [`metaplate verify-url`](verification.md#verify-a-deployed-url) after you deploy. |
+| **Not supported** | Known not to work, with the reason. The guide names the alternative. |
+
 ## Runtime and dynamic-route safety
 
 The upstream links below define each framework's routing and deployment

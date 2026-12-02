@@ -41,6 +41,7 @@ describe("code quoted from the type-checked examples", () => {
     ["docs/static-next-site.md", "examples/next-static-site", 10],
     ["docs/testing.md", "examples/next-static-site", 2],
     ["docs/recipes.md", "", 5],
+    ["docs/getting-started.md", "examples/getting-started", 5],
   ])("%s matches its example files", async (doc, base, count) => {
     const quoted = quotedFiles(await read(doc), base);
     expect(quoted).toHaveLength(count);
@@ -110,5 +111,51 @@ describe("links between guides", () => {
     }
 
     expect(broken).toEqual([]);
+  });
+});
+
+describe("integration guides", () => {
+  const guides = ["astro.md", "sveltekit.md", "react-router.md", "express.md", "other-servers.md"];
+  const levels = ["Hosted-certified", "Locally certified", "Runtime-certified", "Recipe", "Not supported"];
+  const sections = [
+    /^Contents$/,
+    /^Requirements$/,
+    /^1\. Define the plate$/,
+    /^2\. (Serve|Render) the image$/,
+    /^3\. Point the page at its card$/,
+    /^4\. Deploy and check$/,
+    /^Pitfalls$/,
+    /^Official references$/,
+  ];
+
+  it.each(guides)("docs/%s follows the template in CONTRIBUTING.md", async (guide) => {
+    const markdown = (await read(`docs/${guide}`)).replace(/```[\s\S]*?```/g, "");
+    const lines = markdown.split("\n");
+
+    expect(lines.filter((line) => line.startsWith("# ")), "one H1, first").toHaveLength(1);
+    expect(lines[0]).toMatch(/^# /);
+
+    const status = lines.find((line) => line.startsWith("> **Status:"));
+    expect(status, "status line").toBeDefined();
+    expect(levels.some((level) => status!.startsWith(`> **Status: ${level}.**`)), status).toBe(true);
+
+    const h2 = lines.filter((line) => line.startsWith("## ")).map((line) => line.slice(3));
+    expect(h2).toHaveLength(sections.length);
+    h2.forEach((heading, index) => expect(heading).toMatch(sections[index]!));
+
+    const contents = markdown.slice(markdown.indexOf("## Contents"), markdown.indexOf("## Requirements"));
+    for (const heading of h2.slice(1)) {
+      const anchor = heading.toLowerCase().replace(/[`*]/g, "").replace(/[^\w\- ]/g, "").replace(/ /g, "-");
+      expect(contents).toContain(`(#${anchor})`);
+    }
+
+    const source = await read(`docs/${guide}`);
+    expect(source, "pages import the renderer-free contract").toContain('import { definePlate } from "metaplate";');
+    expect(source, "post-deploy check").toContain("metaplate verify-url");
+  });
+
+  it("are each listed in docs/integrations.md", async () => {
+    const index = await read("docs/integrations.md");
+    for (const guide of guides) expect(index).toContain(`](${guide})`);
   });
 });

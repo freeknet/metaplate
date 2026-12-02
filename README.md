@@ -87,23 +87,43 @@ import { ImageResponse } from "next/og";
 
 ## Quick start
 
-Define the design once with `createNodeOg`. The component is Satori-compatible
-JSX, not browser DOM: containers with more than one child use flex, and a root
-that fills the card with padding needs `boxSizing: "border-box"` (see
-[plate constraints](docs/rendering.md#plate-constraints)). The font comes from
-Fontsource, so install it too: `npm install @fontsource/inter` (see the
-[fonts guide](docs/fonts.md)).
+A social card is two halves that must agree: an image at a URL, and `<meta>`
+tags in each page that name that URL. Link previews in Slack, X, LinkedIn, and
+iMessage download the page, read the tags, then download the image. Metaplate
+builds both halves from one definition. New to it? [Getting started](docs/getting-started.md)
+explains each piece, where it goes, and when the image is drawn.
+
+**1. Say what each card contains and where it lives.** Pages import this file;
+it loads no renderer.
+
+```ts
+// src/lib/card.ts
+import { definePlate } from "metaplate";
+
+export type Copy = { title: string };
+
+export const card = definePlate({
+  alt: (copy: Copy) => `${copy.title} social card`,
+  imagePath: "og-image.png",
+  origin: "https://example.com",
+});
+```
+
+**2. Design the card.** The component draws the image on the server or during
+the build, never in a browser. It is Satori JSX, not DOM: inline styles,
+flexbox, and only the fonts you load (see
+[plate constraints](docs/rendering.md#plate-constraints)).
 
 ```tsx
 // src/lib/og.tsx
 import { fontsourceFontLoader } from "metaplate/fonts";
 import { createNodeOg } from "metaplate/node";
+import { card, type Copy } from "./card";
 
-export const og = createNodeOg<{ title: string; alt: string }>({
-  alt: (copy) => copy.alt,
+export const og = createNodeOg({
+  ...card,
   fonts: fontsourceFontLoader([{ font: "inter", weight: 700 }]),
-  headers: { "Cache-Control": "public, max-age=86400" },
-  component: (copy) => (
+  component: (copy: Copy) => (
     <div
       style={{
         boxSizing: "border-box",
@@ -111,11 +131,12 @@ export const og = createNodeOg<{ title: string; alt: string }>({
         height: "100%",
         display: "flex",
         alignItems: "center",
+        padding: 72,
         background: "#111",
         color: "#fff",
         fontFamily: "Inter",
+        fontWeight: 700,
         fontSize: 72,
-        padding: 72,
       }}
     >
       {copy.title}
@@ -124,22 +145,48 @@ export const og = createNodeOg<{ title: string; alt: string }>({
 });
 ```
 
-The same plate renders bytes, a complete artifact with its metadata, and
-Fetch API responses for any framework route:
+**3. Draw the images.** During the build, list each page and its copy in a
+[render module](docs/render-cli.md#a-render-module) and write real files into
+`public/`; [`metaplate preview`](docs/preview.md) shows the same module live
+while you design. For pages that exist only at run time, serve the plate from a
+route instead, such as `export const GET = og.handlerFrom(...)`
+([Integrations](docs/integrations.md)).
+
+```sh
+npx tsx scripts/render-cards.mts
+```
+
+That script is two lines that run `metaplate render --out public` on
+`src/lib/cards.render.tsx` under `tsx`, because Node cannot load JSX on its own;
+[Write the image files](docs/getting-started.md#5-write-the-image-files) shows
+it and the render module. A plate written as plain objects in a `.mjs` file
+runs directly: `npx metaplate render cards.render.mjs --out public`.
+
+**4. Point each page at its card.** The contract gives the tags for a route and
+copy, which your framework puts in the page's `<head>`:
 
 ```ts
-const png: Uint8Array = await og.render(copy);
-const svg: string = await og.renderSvg(copy);
-const artifact = await og.artifact("/posts/hello", copy);
-const response: Response = await og.response(copy);
-const fetchable = og.fetchableFrom((request: Request) => ({
-  title: new URL(request.url).pathname,
-  alt: "Social card",
-}));
+import { socialMetaTags } from "metaplate";
+
+const tags = socialMetaTags(card.metadata("/blog/launch", { title: "We launched" }));
+// [{ property: "og:image", content: "https://example.com/blog/launch/og-image.png" }, ...]
+```
+
+**5. Check what a crawler sees** once it is deployed:
+
+```sh
+npx metaplate verify-page https://example.com/blog/launch
 ```
 
 ## Where to go next
 
+- **First time?** [Getting started](docs/getting-started.md) explains copy,
+  plates, and contracts, where each file goes, and whether to draw cards at
+  build time or per request, then walks through a first card to deploy.
+- **Using a particular framework or host?** [Integrations](docs/integrations.md)
+  has one guide each for Next.js, Astro, SvelteKit, React Router, Express, Hono,
+  Fastify, Bun, Deno, and the hosts, all in the same shape and each with its
+  support status.
 - **A static Next.js site?** [Static Next.js sites](docs/static-next-site.md) takes
   you from the first file to the post-deploy check, with a complete, type-checked
   [example](https://github.com/freeknet/metaplate/tree/main/examples/next-static-site).
@@ -221,7 +268,8 @@ static files need none of it.
 
 Every supported framework and runtime is listed with the official reference
 it follows and the release evidence behind it, from packed-tarball fixtures to
-dated hosted deployments.
+dated hosted deployments. Step-by-step guides for each one start from
+[Integrations](docs/integrations.md).
 [Support matrix](docs/support.md)
 
 ### Edge runtimes

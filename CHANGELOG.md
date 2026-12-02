@@ -5,6 +5,24 @@ All notable changes to Metaplate are documented in this file. The project uses
 
 ## [Unreleased]
 
+### Documentation
+
+- Getting started guide: what copy, plates, contracts, and routes are, where
+  each file goes, whether to draw cards at build time or per request, and a
+  first card from install to the post-deploy check, backed by the type-checked
+  `examples/getting-started`. The README quick start now follows the same
+  steps.
+- Integration guides for Astro, SvelteKit, React Router, Express, and other
+  servers (Hono, Fastify, `Bun.serve`, `Deno.serve`), indexed with the Next.js
+  guides and hosts in a new Integrations page. Each states a support level
+  (Hosted-certified, Locally certified, Runtime-certified, Recipe, Not
+  supported) defined in the support matrix.
+- Pages now import a renderer-free `definePlate` contract and only image routes
+  import the plate, so framework pages that ship to the browser never pull in
+  Satori or Resvg.
+- Documentation conventions in CONTRIBUTING.md, with the integration guide
+  template enforced by the repository tests.
+
 ## [0.9.1] - 2026-12-02
 
 ### Fixed

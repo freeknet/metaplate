@@ -97,9 +97,9 @@ run with `--ignore-scripts`.
   (dependency inventory, Socket dispositions, and workflow policy), and
   `lib/` (shared helpers).
 - `examples/api/` holds single-file API examples, and `examples/astro`,
-  `examples/next-app`, `examples/next-static-site`, and `examples/hosted` are full
-  apps. The code blocks in `docs/static-next-site.md`, `docs/testing.md`, and
-  `docs/recipes.md` that start with a file's path must match that example file;
+  `examples/next-app`, `examples/next-static-site`, `examples/getting-started`, and
+  `examples/hosted` are full apps. The code blocks in `docs/static-next-site.md`,
+  `docs/testing.md`, `docs/recipes.md`, and `docs/getting-started.md` that start with a file's path must match that example file;
   `tests/repo/documentation.test.ts` checks them.
 
 ## Design constraints
@@ -121,6 +121,73 @@ run with `--ignore-scripts`.
   package archives.
 - Keep Node.js 20 compatibility. CI also exercises current LTS lines and the
   platform-specific Resvg package on Linux, macOS, and Windows.
+
+## Documentation conventions
+
+`docs/` ships in the npm package, so every guide is written for someone using
+Metaplate, not for someone working on it. Repository process belongs here.
+
+### Kinds of page
+
+| Kind | Examples | Shape |
+| --- | --- | --- |
+| Tutorial | `getting-started.md` | The mental model (copy, plate, contract, route), where files go, build time or request time, then one card from install to post-deploy check. Its code blocks are `examples/getting-started` |
+| Integration guide | `astro.md`, `sveltekit.md`, `react-router.md`, `express.md`, `other-servers.md` | The fixed template below, enforced by `tests/repo/documentation.test.ts` |
+| Walkthrough | `static-next-site.md`, `cloudflare-next.md` | Numbered steps from the first file to the post-deploy check, backed by a type-checked example |
+| Topic guide | `rendering.md`, `metadata.md`, `fonts.md` | Task-ordered sections, each answering one "how do I" question |
+| Reference | `plate.md`, `api.md`, `support.md` | Tables; complete rather than narrative |
+
+`docs/integrations.md` is the index of every framework and host. A new
+integration guide gets a row there, and a framework without one is named in
+its "Not yet covered" line.
+
+### The integration guide template
+
+Each integration guide has, in this order:
+
+1. `# <Framework>` as the only H1.
+2. A status line, `> **Status: <level>.** <evidence in one or two sentences>`,
+   where the level is one of the [status levels](docs/support.md#status-levels):
+   Hosted-certified, Locally certified, Runtime-certified, Recipe, or Not
+   supported. Claim the level `docs/support.md` and
+   `deployment-evidence.json` back, never a higher one. A guide written from
+   upstream documentation without a fixture in the release gate is a Recipe.
+3. One paragraph on how the framework's route shape maps to a plate member.
+4. `## Contents`, linking every H2.
+5. `## Requirements`: versions as tested, the runtime, the entry point, and
+   the install command.
+6. `## 1. Define the plate`: a `definePlate` contract in `card.ts` that pages
+   import, and the renderer plate in a server-only module that only image
+   routes import. Use the framework's server-only convention (`$lib/server`,
+   `.server` modules) where it has one.
+7. `## 2. <Serve or render> the image`: the route, at the path
+   `card.metadata` names.
+8. `## 3. Point the page at its card`: `card.metadata` with the same route and
+   copy as the image route, through `socialMetaTags` or `socialMetaHtml`.
+9. `## 4. Deploy and check`: the build and start commands, then
+   `metaplate verify-url` and `metaplate verify-page`.
+10. `## Pitfalls`: failures specific to this framework, each a bold lead and a
+    fix. Always cover edge runtimes and request-controlled copy.
+11. `## Official references`: upstream links for every framework API the guide
+    uses.
+
+### Writing rules
+
+- **Code first, then why.** Each step opens with a sentence of intent and
+  shows a complete block; explain after it, not before.
+- **Path comments.** A block that is a file starts with `// <path>` (or the
+  language's comment). When the file exists under `examples/`, the block must
+  match it exactly, and the test that checks it lists the guide.
+- **One plate per guide.** Reuse the same `Copy` type, `titleFor` bound, and
+  `og-image.png` image path across guides so readers moving between frameworks
+  see only what changed.
+- **Bound request input.** Every example that reads a route param bounds its
+  length before it reaches the plate.
+- **Links.** Link between guides with relative paths and heading anchors; the
+  link test fails on a missing file or heading. Link upstream docs, not blog
+  posts.
+- **Plain voice.** Second person, present tense, active voice. Name the thing
+  that fails and what to do, not that something "may cause issues".
 
 ## Hosted deployment evidence
 
