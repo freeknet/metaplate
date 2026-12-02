@@ -197,7 +197,8 @@ npx metaplate render og.render.mjs --out public
 `metaplate preview` serves a local gallery of the same render module: every
 page at every size with its metadata and `--target` checks, a switch for
 Satori's layout debug boxes, and 1.91:1, 2:1, and 1:1 crop overlays. Saving
-the module or a local file it imports reloads every open gallery.
+the module, a local file it imports, or an image file a card draws reloads every
+open gallery.
 
 ```sh
 npx metaplate preview og.render.mjs

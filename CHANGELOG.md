@@ -5,6 +5,16 @@ All notable changes to Metaplate are documented in this file. The project uses
 
 ## [Unreleased]
 
+### Added
+
+- `metaplate preview` reloads when an image file a card draws changes, not only
+  when the module or a local file it imports does. It watches the files a card
+  reads through `readImageAsset` and `fileImageLoader`, and those the plate's
+  `inputs` option names (even before they exist), the same files
+  `metaplate render --incremental` records. A card's files join the watch once
+  it renders, and an `inputs` that returns something other than file paths
+  fails the card with the message `metaplate render` gives.
+
 ## [0.9.1] - 2026-12-02
 
 ### Fixed

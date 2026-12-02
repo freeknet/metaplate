@@ -767,12 +767,18 @@ async function writeImage(
 export class RenderInputTracker {
   readonly #scope = new AsyncLocalStorage<Map<string, string>>();
   /** Reads outside any card carried over from earlier renders in this process. */
-  readonly #carried = new Map(sharedRenderInputs());
+  readonly #carried: ReadonlyMap<string, string>;
   /** Reads outside any card made during this render; they replace carried ones. */
   readonly #shared = new Map<string, string>();
   readonly #stop: () => void;
 
-  constructor() {
+  /**
+   * `carry: false` starts without the reads earlier renders made outside any
+   * card, for a caller that imports the render module afresh each time, as
+   * `metaplate preview` does, so its top-level reads happen again.
+   */
+  constructor(options: { carry?: boolean } = {}) {
+    this.#carried = options.carry === false ? new Map() : new Map(sharedRenderInputs());
     this.#stop = addRenderInputListener({
       claim: (file, sha256) => {
         const card = this.#scope.getStore();
@@ -862,20 +868,7 @@ class InputDigests {
   /** Hashes the files the plate's `inputs` names for this image's copy. */
   async declared(image: PlannedImage): Promise<Map<string, string>> {
     const files = new Map<string, string>();
-    if (typeof image.plate.inputs !== "function") return files;
-    const named: unknown = image.plate.inputs(image.copy);
-    if (!Array.isArray(named)) throw new TypeError("inputs must return an array of file paths");
-    for (const file of named as unknown[]) {
-      if (!(typeof file === "string" && file !== "") && !(file instanceof URL)) {
-        throw new TypeError(`inputs must return file paths or file: URLs; received ${describeValue(file)}`);
-      }
-      if (typeof file === "string" && URL_STRING.test(file)) {
-        throw new TypeError(
-          `inputs returned the URL string ${JSON.stringify(file)}, which would be read as a relative path; ` +
-            "return a path, or a URL object such as new URL(\"./photo.png\", import.meta.url) for a file: URL",
-        );
-      }
-      const target = projectFilePath(file, this.root, "input");
+    for (const target of declaredInputFiles(image.plate, image.copy, this.root)) {
       const digest = await this.read(target);
       if ("error" in digest) {
         throw new Error(
@@ -894,6 +887,30 @@ class InputDigests {
       .map(([file, digest]) => ({ path: manifestInputPath(this.root, file), sha256: digest }))
       .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   }
+}
+
+/**
+ * The files a plate's `inputs` option names for `copy`, as absolute paths
+ * resolved against `root`; empty for a plate without it. Throws the error
+ * `metaplate render` reports for a value that is not a path or `file:` URL, so
+ * `metaplate preview` fails the same card with the same message.
+ */
+export function declaredInputFiles(plate: RenderablePlate<unknown>, copy: unknown, root: string): string[] {
+  if (typeof plate.inputs !== "function") return [];
+  const named: unknown = plate.inputs(copy);
+  if (!Array.isArray(named)) throw new TypeError("inputs must return an array of file paths");
+  return (named as unknown[]).map((file) => {
+    if (!(typeof file === "string" && file !== "") && !(file instanceof URL)) {
+      throw new TypeError(`inputs must return file paths or file: URLs; received ${describeValue(file)}`);
+    }
+    if (typeof file === "string" && URL_STRING.test(file)) {
+      throw new TypeError(
+        `inputs returned the URL string ${JSON.stringify(file)}, which would be read as a relative path; ` +
+          "return a path, or a URL object such as new URL(\"./photo.png\", import.meta.url) for a file: URL",
+      );
+    }
+    return projectFilePath(file, root, "input");
+  });
 }
 
 /** A scheme followed by `//`, such as `file:///` or `https://`, but not a Windows drive. */

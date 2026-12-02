@@ -18,6 +18,8 @@ import {
 } from "./page.js";
 import {
   ModuleLoaderError,
+  RenderInputTracker,
+  declaredInputFiles,
   mapConcurrent,
   planImages,
   resolveRenderJobs,
@@ -29,8 +31,8 @@ import { verifyPlateImage } from "../verify/social-verification.js";
 /**
  * Not an entry point: the engine behind `metaplate preview`. It loads a
  * render module through the same contract and planner as `metaplate render`,
- * renders on request instead of writing files, and reloads when the module
- * or a local file it imports changes.
+ * renders on request instead of writing files, and reloads when the module,
+ * a local file it imports, or an image file a card read changes.
  */
 
 /** The query parameter that gives each load of the module, and its local imports, a fresh URL. */
@@ -203,7 +205,11 @@ export function isAllowedHostHeader(header: string | undefined, listenHost: stri
 export type PreviewServerOptions = {
   /** The module as the user named it, for display. */
   module: string;
-  /** The module file; watched, along with every local file a load reports. */
+  /**
+   * The module file; watched, along with every local file a load reports and
+   * every file a card reads through `readImageAsset`, `fileImageLoader`, or the
+   * plate's `inputs`.
+   */
   entry: string;
   /** Imports the module for one generation and reports each local file it loaded. */
   load: (generation: number, track: (file: string) => void) => Promise<unknown>;
@@ -238,6 +244,8 @@ type Snapshot = {
   restartRequired: boolean;
   images: PlannedImage[];
   renders: Map<number, Promise<{ result: PreviewImage["result"]; bytes?: Uint8Array }>>;
+  /** Records the files this generation's module and cards read. */
+  tracker: RenderInputTracker;
 };
 
 function message(error: unknown): string {
@@ -278,9 +286,16 @@ function findingsFor(
 async function renderPlanned(
   image: PlannedImage,
   options: Pick<PreviewServerOptions, "socialTargets" | "maxFileSize">,
+  tracker: RenderInputTracker,
+  onFiles: (files: Iterable<string>) => void,
 ): Promise<{ result: PreviewImage["result"]; bytes?: Uint8Array }> {
   try {
-    const artifact = await image.plate.artifact(image.route, image.copy);
+    // A file the plate names is watched even when it does not exist yet, so
+    // creating it refreshes the card; an invalid entry fails the card with the
+    // message `metaplate render` gives.
+    onFiles(declaredInputFiles(image.plate, image.copy, process.cwd()));
+    const { result: artifact, files } = await tracker.collect(() => image.plate.artifact(image.route, image.copy));
+    onFiles(files.keys());
     const format = artifact.format ?? null;
     // The same check `metaplate render` makes on the written file.
     if (format !== null) verifyImage(artifact.bytes, artifact.size, format);
@@ -351,9 +366,50 @@ export async function startPreviewServer(options: PreviewServerOptions): Promise
   const watchFn = options.watch ?? watchFiles;
   const boot = randomUUID();
   const clients = new Set<ServerResponse>();
-  let stopWatching: () => void = () => undefined;
-  let snapshot: Snapshot;
+  /** One watch per directory of the snapshot being served, with the names it covers. */
+  let watching = new Map<string, { files: Set<string>; stop: () => void }>();
+  let snapshot: Snapshot | undefined;
+  /** Trackers of replaced snapshots, left listening until their renders settle. */
+  const retiring = new Set<RenderInputTracker>();
   let generation = 0;
+
+  function stopWatching() {
+    for (const { stop } of watching.values()) stop();
+    watching = new Map();
+  }
+
+  /**
+   * Watches the files not watched yet. Cards render on request, so the files
+   * they read are only known afterwards and join the watch as they arrive. A
+   * directory keeps one watch, restarted with the new names, however many
+   * cards read files in it.
+   */
+  function watchMore(files: Iterable<string>) {
+    const added = new Map<string, Set<string>>();
+    for (const file of files) {
+      const resolved = path.resolve(file);
+      const directory = path.dirname(resolved);
+      if (watching.get(directory)?.files.has(resolved)) continue;
+      const names = added.get(directory) ?? new Set(watching.get(directory)?.files);
+      names.add(resolved);
+      added.set(directory, names);
+    }
+    for (const [directory, names] of added) {
+      watching.get(directory)?.stop();
+      watching.set(directory, { files: names, stop: watchFn(names, () => scheduler.schedule()) });
+    }
+  }
+
+  /**
+   * Stops a replaced snapshot's tracker once its renders settle, so a card
+   * still rendering keeps its reads instead of handing them to the new one.
+   */
+  function retire(old: Snapshot) {
+    retiring.add(old.tracker);
+    void Promise.allSettled(old.renders.values()).then(() => {
+      if (retiring.delete(old.tracker)) old.tracker.dispose();
+    });
+  }
 
   async function load(): Promise<void> {
     generation += 1;
@@ -366,6 +422,9 @@ export async function startPreviewServer(options: PreviewServerOptions): Promise
       restartRequired: false,
       images: [],
       renders: new Map(),
+      // Created before the module loads, so an image it reads at the top level
+      // is seen. The module is imported afresh, so earlier reads are not carried.
+      tracker: new RenderInputTracker({ carry: false }),
     };
     try {
       const jobs = await resolveRenderJobs(await options.load(generation, (file) => files.add(path.resolve(file))));
@@ -378,26 +437,43 @@ export async function startPreviewServer(options: PreviewServerOptions): Promise
       next.restartRequired = error instanceof ModuleLoaderError;
       log(`✗ ${options.module}: ${next.error}`);
     }
+    const previous = snapshot;
     snapshot = next;
+    if (previous) retire(previous);
     stopWatching();
-    stopWatching = watchFn(files, () => scheduler.schedule());
+    watchMore([...files, ...next.tracker.shared().keys()]);
     for (const client of clients) client.write(`event: version\ndata: ${next.version}\n\n`);
   }
 
   const scheduler = createReloadScheduler(load);
   await load();
 
-  function rendered(current: Snapshot, index: number) {
-    let pending = current.renders.get(index);
+  /** Stops every tracker, the served one and any still retiring. */
+  function disposeTrackers() {
+    for (const tracker of retiring) tracker.dispose();
+    retiring.clear();
+    snapshot?.tracker.dispose();
+  }
+
+  /** The snapshot being served; set by the first load, before the server listens. */
+  function live(): Snapshot {
+    return snapshot!;
+  }
+
+  function rendered(served: Snapshot, index: number) {
+    let pending = served.renders.get(index);
     if (pending === undefined) {
-      pending = renderPlanned(current.images[index]!, options);
-      current.renders.set(index, pending);
+      // Files read by an older generation's render are not watched for the new one.
+      pending = renderPlanned(served.images[index]!, options, served.tracker, (files) => {
+        if (served === snapshot) watchMore(files);
+      });
+      served.renders.set(index, pending);
     }
     return pending;
   }
 
   async function gallery(request: IncomingMessage, response: ServerResponse) {
-    const current = snapshot;
+    const current = live();
     const results = await mapConcurrent(current.images, 4, (_, index) => rendered(current, index));
     const html = galleryHtml({
       module: options.module,
@@ -426,13 +502,13 @@ export async function startPreviewServer(options: PreviewServerOptions): Promise
       Connection: "keep-alive",
     });
     // The current version first, so a page rendered before a reload catches up.
-    response.write(`retry: 1000\nevent: version\ndata: ${snapshot.version}\n\n`);
+    response.write(`retry: 1000\nevent: version\ndata: ${live().version}\n\n`);
     clients.add(response);
     request.on("close", () => clients.delete(response));
   }
 
   async function image(request: IncomingMessage, response: ServerResponse, index: number, debug: boolean) {
-    const current = snapshot;
+    const current = live();
     const planned = current.images[index];
     if (planned === undefined) return sendText(request, response, 404, "No such image in the current module");
     if (debug) {
@@ -497,6 +573,7 @@ export async function startPreviewServer(options: PreviewServerOptions): Promise
     });
   } catch (error) {
     stopWatching();
+    disposeTrackers();
     clearInterval(keepAlive);
     const code = (error as { code?: unknown }).code;
     if (code === "EADDRINUSE") {
@@ -513,7 +590,7 @@ export async function startPreviewServer(options: PreviewServerOptions): Promise
     url: `http://${urlHost(options.host)}:${port}/`,
     host: options.host,
     port,
-    generation: () => snapshot.generation,
+    generation: () => live().generation,
     async reload() {
       scheduler.schedule();
       await scheduler.idle();
@@ -522,6 +599,7 @@ export async function startPreviewServer(options: PreviewServerOptions): Promise
       scheduler.cancel();
       await scheduler.idle();
       stopWatching();
+      disposeTrackers();
       clearInterval(keepAlive);
       for (const client of clients) client.end();
       clients.clear();
