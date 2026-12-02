@@ -3,12 +3,13 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { fileImageLoader, readImageAsset } from "../../src/assets.js";
-import { addRenderInputListener, renderInputRecorder } from "../../src/core/render-inputs.js";
+import { addRenderInputListener, forgetSharedRenderInputs, renderInputRecorder } from "../../src/core/render-inputs.js";
 import { fontsourceFontLoader } from "../../src/fonts.js";
 import { createNodeOg } from "../../src/node.js";
 import {
+  manifestInputPath,
   planImages,
   renderFiles,
   RenderInputTracker,
@@ -103,6 +104,16 @@ const PAGES: readonly Page[] = [
   { route: "/b", copy: { photo: "photos/b.png" } },
 ];
 
+// Reads made outside any card are kept for the life of the process, as a
+// second render in one process needs; each test starts without them.
+beforeEach(() => forgetSharedRenderInputs());
+
+/** The message of a failed outcome. */
+function failure(outcome: RenderOutcome | undefined): string {
+  if (outcome === undefined || outcome.valid) throw new Error("expected a failed outcome");
+  return outcome.issues.map((issue) => issue.message).join("; ");
+}
+
 describe("render inputs", () => {
   it("re-renders every card that drew a fileImageLoader file whose contents changed", async () => {
     const dir = await project({ "art/scene.svg": square("red") });
@@ -172,9 +183,18 @@ describe("render inputs", () => {
     const dir = await project({});
     const missing = drawingPlate(async () => undefined, { inputs: () => ["photos/none.png"] });
     const [outcome] = await build(dir, missing.plate, [PAGES[0]!]);
-    expect(outcome).toMatchObject({ valid: false });
-    expect(JSON.stringify(outcome)).toContain(`inputs names ${JSON.stringify(path.join(dir, "photos", "none.png")).slice(1, -1)}, which cannot be read`);
+    // The message names the file, why it cannot be read, and where relative paths resolve.
+    expect(failure(outcome)).toBe(
+      `inputs names ${path.join(dir, "photos", "none.png")}, which cannot be read (ENOENT). ` +
+        `Relative paths resolve against ${dir}, the directory the command runs in`,
+    );
     expect(missing.renders).toEqual([]);
+
+    // A URL written as a string would be read as a relative path, so it is refused with the fix.
+    const urlString = drawingPlate(async () => undefined, { inputs: () => [pathToFileURL(path.join(dir, "x.png")).href] });
+    expect(failure((await build(dir, urlString.plate, [PAGES[0]!]))[0])).toContain(
+      "which would be read as a relative path; return a path, or a URL object",
+    );
 
     const notArray = drawingPlate(async () => undefined, { inputs: (() => "photo.png") as never });
     expect(JSON.stringify((await build(dir, notArray.plate, [PAGES[0]!]))[0])).toContain("inputs must return an array of file paths");
@@ -258,6 +278,96 @@ describe("render inputs", () => {
       stop();
     }
     expect(renderInputRecorder()).toBeUndefined();
+  });
+});
+
+describe("render inputs across renders in one process", () => {
+  it("counts a module's top-level reads in a later render that finds the module already loaded", async () => {
+    const dir = await project({ "logo.svg": square("red") });
+    const { plate } = drawingPlate(async () => undefined);
+    const first = new RenderInputTracker();
+    let previous: Built[];
+    try {
+      // The first render loads the module, which reads its logo at the top level.
+      await readImageAsset("logo.svg", { cwd: dir });
+      previous = succeeded(await build(dir, plate, [PAGES[0]!], { tracker: first }));
+      expect(previous[0]!.inputs.map((input) => input.path)).toEqual(["logo.svg"]);
+    } finally {
+      first.dispose();
+    }
+    // A second runCli in the same process imports the cached module, so the read
+    // does not happen again; the logo still counts, with the bytes it drew.
+    await put(dir, "logo.svg", square("blue"));
+    const second = new RenderInputTracker();
+    try {
+      const images = succeeded(await build(dir, plate, [PAGES[0]!], { previous, tracker: second }));
+      expect(images[0]!.inputs).toEqual([{ path: "logo.svg", sha256: digest(square("red")) }]);
+      // The logo changed since the first render, so the card was not reused, and
+      // the next fresh process, which draws the new logo, renders it again too.
+      expect(images[0]!.reused).toBe(false);
+    } finally {
+      second.dispose();
+    }
+  });
+
+  it("records the bytes a later render reads again, not the ones an earlier render read", async () => {
+    const dir = await project({ "logo.svg": square("red") });
+    const { plate } = drawingPlate(async () => undefined);
+    // A default export that is a function runs, and reads, once per render.
+    const render = async (previous?: Built[]) => {
+      const tracker = new RenderInputTracker();
+      try {
+        await readImageAsset("logo.svg", { cwd: dir });
+        return succeeded(await build(dir, plate, [PAGES[0]!], { tracker, ...(previous ? { previous } : {}) }));
+      } finally {
+        tracker.dispose();
+      }
+    };
+    const first = await render();
+    await put(dir, "logo.svg", square("blue"));
+    const second = await render(first);
+    expect(second[0]).toMatchObject({ reused: false, inputs: [{ path: "logo.svg", sha256: digest(square("blue")) }] });
+    // So the next render in the same process reuses the card, rather than
+    // comparing against bytes the card no longer draws.
+    expect((await render(second))[0]!.reused).toBe(true);
+  });
+
+  it("does not reuse a card whose previous render lacks a file this run read at the top level", async () => {
+    const dir = await project({ "logo-a.svg": square("red"), "logo-b.svg": square("blue") });
+    const { plate, renders } = drawingPlate(async () => undefined);
+    const run = async (logo: string, previous?: Built[]) => {
+      forgetSharedRenderInputs();
+      const tracker = new RenderInputTracker();
+      try {
+        await readImageAsset(logo, { cwd: dir });
+        return succeeded(await build(dir, plate, [PAGES[0]!], { tracker, ...(previous ? { previous } : {}) }));
+      } finally {
+        tracker.dispose();
+      }
+    };
+    const first = await run("logo-a.svg");
+    expect(reusedBy(await run("logo-a.svg", first))).toEqual({ "a/og.png": true });
+    // The module now picks the other logo (say, from an environment variable):
+    // the code and copy are unchanged, and logo-a still matches, but the card drew logo-b.
+    renders.length = 0;
+    const switched = await run("logo-b.svg", first);
+    expect(reusedBy(switched)).toEqual({ "a/og.png": false });
+    expect(switched[0]!.inputs.map((input) => input.path)).toEqual(["logo-b.svg"]);
+    expect(renders).toEqual(["/a"]);
+  });
+});
+
+describe("manifestInputPath", () => {
+  it("writes paths relative to the root with / separators on every platform", () => {
+    expect(manifestInputPath("D:\\site", "D:\\site\\art\\scene.svg", path.win32)).toBe("art/scene.svg");
+    expect(manifestInputPath("D:\\site\\app", "d:\\site\\shared\\logo.svg", path.win32)).toBe("../shared/logo.svg");
+    expect(manifestInputPath("/srv/site", "/srv/site/art/scene.svg", path.posix)).toBe("art/scene.svg");
+    expect(manifestInputPath("/srv/site/app", "/srv/site/shared/logo.svg", path.posix)).toBe("../shared/logo.svg");
+  });
+
+  it("keeps the absolute path only for a file that shares no root with it", () => {
+    expect(manifestInputPath("D:\\site", "C:\\art\\scene.svg", path.win32)).toBe("C:\\art\\scene.svg");
+    expect(manifestInputPath("D:\\site", "\\\\server\\share\\scene.svg", path.win32)).toBe("\\\\server\\share\\scene.svg");
   });
 });
 
