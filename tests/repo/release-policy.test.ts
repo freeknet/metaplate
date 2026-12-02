@@ -9,7 +9,7 @@ import { lifecycleScriptErrors, workflowPinErrors } from "../../scripts/supply-c
 
 const baseDeployment = {
   schemaVersion: 1,
-  release: "0.9.0",
+  release: "0.9.1",
   status: "in-progress",
   policy: {
     certifiedRequires: [
