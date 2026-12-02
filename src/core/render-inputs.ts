@@ -7,8 +7,11 @@
  * bundles, and can come from separate installed copies, so the recorder is
  * found on `globalThis` under a registered symbol rather than in a module
  * both would have to share. It dispatches each read to every listening
- * render, so renders running at once in one process each keep their own
- * reads. With no render listening, readers skip recording altogether.
+ * render: a read made while one render's card renders goes to that render
+ * alone, and a read made outside any card goes to every render listening, and
+ * is kept for renders that start later in the same process, which find the
+ * render module already loaded and its top-level reads already made. With no
+ * render listening, readers skip recording altogether.
  */
 
 /** The registered symbol the recorder is kept under. */
@@ -31,7 +34,14 @@ export type RenderInputListener = {
   shared(file: string, sha256: string): void;
 };
 
-type Dispatcher = RenderInputRecorder & { readonly listeners: Set<RenderInputListener> };
+type Dispatcher = RenderInputRecorder & {
+  readonly listeners: Set<RenderInputListener>;
+  /**
+   * Reads no render claimed, for the life of the process: the latest digest per
+   * file, since a file read again was read for a render that draws its new bytes.
+   */
+  readonly sharedReads?: Map<string, string>;
+};
 
 type RecorderHost = Record<symbol, unknown>;
 
@@ -45,10 +55,12 @@ function dispatcher(create: boolean): Dispatcher | undefined {
   }
   if (!create) return undefined;
   const listeners = new Set<RenderInputListener>();
+  const sharedReads = new Map<string, string>();
   const record = Object.assign((file: string, sha256: string) => {
     for (const listener of listeners) if (listener.claim(file, sha256)) return;
+    sharedReads.set(file, sha256);
     for (const listener of listeners) listener.shared(file, sha256);
-  }, { listeners });
+  }, { listeners, sharedReads });
   host[RENDER_INPUT_RECORDER] = record;
   return record;
 }
@@ -57,6 +69,20 @@ function dispatcher(create: boolean): Dispatcher | undefined {
 export function renderInputRecorder(): RenderInputRecorder | undefined {
   const record = dispatcher(false);
   return record !== undefined && record.listeners.size > 0 ? record : undefined;
+}
+
+/**
+ * The reads made outside any card since the first render in this process
+ * began, latest digest per file. A render that starts later counts them for
+ * every card, as it would had it loaded the render module itself.
+ */
+export function sharedRenderInputs(): ReadonlyMap<string, string> {
+  return dispatcher(false)?.sharedReads ?? new Map();
+}
+
+/** Forgets the reads `sharedRenderInputs` holds; for tests that need a clean process. */
+export function forgetSharedRenderInputs(): void {
+  dispatcher(false)?.sharedReads?.clear();
 }
 
 /** Starts delivering reads to `listener`; the returned function stops it. */
