@@ -9,7 +9,7 @@ import { describeTarget, quote, type GuardReport, type GuardTarget } from "./gua
  *
  * Satori ignores a truncation it cannot apply without an error, and the
  * `overflow` guard stays quiet because the full text still fits. Probed on
- * Satori 0.63.2:
+ * Satori 0.63.2 and 0.64.3:
  *
  * - `lineClamp` takes effect only on an element whose display is `block`
  *   (written, or the default for its tag: `block` for `div`, `p`, and the
