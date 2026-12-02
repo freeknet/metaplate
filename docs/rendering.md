@@ -1,6 +1,8 @@
 # Rendering
 
 Define a plate once and render it to SVG, PNG, JPEG, or WebP, then serve it from a framework route, a build script, or Express.
+This is the full reference; if you have not made a card yet, start with
+[Getting started](getting-started.md).
 ## Framework-neutral renderer
 
 Define the design once with `createNodeOg`. The component is Satori-compatible
@@ -135,6 +137,10 @@ PNG, JPEG, WebP, or structurally walked GIF files, so the build check follows
 the card whichever format it takes.
 
 ### Fetch-based framework routes
+
+This section shows the route shapes side by side. For a complete walkthrough
+of one framework, from the plate to the post-deploy check, see
+[Integrations](integrations.md).
 
 `handler` returns a zero-argument Fetch API handler for fixed copy. This Astro
 [static endpoint](https://docs.astro.build/en/guides/endpoints/#static-file-endpoints)
