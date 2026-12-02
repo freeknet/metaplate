@@ -1,33 +1,48 @@
 {
   "schemaVersion": 2,
   "package": "metaplate",
-  "version": "0.8.4",
-  "source": "https://socket.dev/npm/package/metaplate@0.8.4",
-  "normalizedAt": "2026-11-26T03:01:09.286Z",
+  "version": "0.9.0",
+  "source": "https://socket.dev/npm/package/metaplate@0.9.0",
+  "normalizedAt": "2026-12-02T01:05:53.943Z",
   "captureKind": "socket-cli-import",
   "shallow": {
     "score": {
-      "overall": 80,
-      "supplyChain": 80,
-      "maintenance": 93,
+      "overall": 79,
+      "supplyChain": 79,
+      "maintenance": 94,
       "quality": 99,
       "vulnerability": 100,
       "license": 100
     },
     "alerts": [
       {
-        "category": "supplyChainRisk",
-        "example": "npm/metaplate@0.8.4",
-        "name": "urlStrings",
-        "severity": "low",
+        "category": "quality",
+        "example": "npm/metaplate@0.9.0",
+        "name": "unpopularPackage",
+        "severity": "medium",
         "package": "metaplate",
-        "version": "0.8.4",
+        "version": "0.9.0",
         "dependencyEvidence": {
           "source": "package-lock.json",
           "paths": [],
           "reachability": "unknown",
           "unresolved": true,
-          "reason": "metaplate@0.8.4 not found in the current dependency inventory"
+          "reason": "metaplate@0.9.0 not found in the current dependency inventory"
+        }
+      },
+      {
+        "category": "supplyChainRisk",
+        "example": "npm/metaplate@0.9.0",
+        "name": "urlStrings",
+        "severity": "low",
+        "package": "metaplate",
+        "version": "0.9.0",
+        "dependencyEvidence": {
+          "source": "package-lock.json",
+          "paths": [],
+          "reachability": "unknown",
+          "unresolved": true,
+          "reason": "metaplate@0.9.0 not found in the current dependency inventory"
         }
       }
     ]
@@ -38,10 +53,10 @@
       "supplyChain": 62,
       "maintenance": 56,
       "quality": 38,
-      "vulnerability": 98,
+      "vulnerability": 100,
       "license": 70
     },
-    "dependencyCount": 90,
+    "dependencyCount": 101,
     "capabilities": [
       "env",
       "eval",
@@ -57,16 +72,16 @@
       "overall": "npm/@resvg/resvg-js-android-arm-eabi@2.6.2",
       "quality": "npm/@resvg/resvg-js-android-arm-eabi@2.6.2",
       "supplyChain": "npm/next@16.4.6",
-      "vulnerability": "npm/fflate@0.7.3"
+      "vulnerability": "npm/color-name@1.1.4"
     },
     "alerts": [
       {
         "category": "supplyChainRisk",
-        "example": "npm/caniuse-lite@1.0.30001828",
+        "example": "npm/caniuse-lite@1.0.30001829",
         "name": "obfuscatedFile",
         "severity": "high",
         "package": "caniuse-lite",
-        "version": "1.0.30001828",
+        "version": "1.0.30001829",
         "dependencyEvidence": {
           "source": "package-lock.json",
           "paths": [
@@ -111,21 +126,6 @@
         "dependencyPath": "metaplate > satori > @shuding/opentype.js"
       },
       {
-        "category": "vulnerability",
-        "example": "npm/fflate@0.7.3",
-        "name": "mediumCVE",
-        "severity": "medium",
-        "package": "fflate",
-        "version": "0.7.3",
-        "dependencyEvidence": {
-          "source": "package-lock.json",
-          "paths": [],
-          "reachability": "unknown",
-          "unresolved": true,
-          "reason": "fflate@0.7.3 not found in the current dependency inventory"
-        }
-      },
-      {
         "category": "supplyChainRisk",
         "example": "npm/@resvg/resvg-wasm@2.6.2",
         "name": "networkAccess",
@@ -159,21 +159,33 @@
       },
       {
         "category": "supplyChainRisk",
-        "example": "npm/@img/sharp-linux-s390x@0.35.5",
+        "example": "npm/@img/sharp-darwin-arm64@0.35.6",
         "name": "trivialPackage",
         "severity": "medium",
-        "package": "@img/sharp-linux-s390x",
-        "version": "0.35.5",
+        "package": "@img/sharp-darwin-arm64",
+        "version": "0.35.6",
         "dependencyEvidence": {
           "source": "package-lock.json",
-          "paths": [
-            "metaplate > @astrojs/node > astro > sharp > @img/sharp-linux-s390x",
-            "metaplate > astro > sharp > @img/sharp-linux-s390x",
-            "metaplate > next > sharp > @img/sharp-linux-s390x"
-          ],
-          "reachability": "runtime-peer-optional"
-        },
-        "dependencyPath": "metaplate > @astrojs/node > astro > sharp > @img/sharp-linux-s390x"
+          "paths": [],
+          "reachability": "unknown",
+          "unresolved": true,
+          "reason": "@img/sharp-darwin-arm64@0.35.6 not found in the current dependency inventory"
+        }
+      },
+      {
+        "category": "quality",
+        "example": "npm/metaplate@0.9.0",
+        "name": "unpopularPackage",
+        "severity": "medium",
+        "package": "metaplate",
+        "version": "0.9.0",
+        "dependencyEvidence": {
+          "source": "package-lock.json",
+          "paths": [],
+          "reachability": "unknown",
+          "unresolved": true,
+          "reason": "metaplate@0.9.0 not found in the current dependency inventory"
+        }
       },
       {
         "category": "supplyChainRisk",
@@ -224,21 +236,19 @@
       },
       {
         "category": "supplyChainRisk",
-        "example": "npm/sharp@0.35.5",
+        "example": "npm/next@16.4.6",
         "name": "debugAccess",
         "severity": "low",
-        "package": "sharp",
-        "version": "0.35.5",
+        "package": "next",
+        "version": "16.4.6",
         "dependencyEvidence": {
           "source": "package-lock.json",
           "paths": [
-            "metaplate > @astrojs/node > astro > sharp",
-            "metaplate > astro > sharp",
-            "metaplate > next > sharp"
+            "metaplate > next"
           ],
           "reachability": "runtime-peer-optional"
         },
-        "dependencyPath": "metaplate > @astrojs/node > astro > sharp"
+        "dependencyPath": "metaplate > next"
       },
       {
         "category": "supplyChainRisk",
@@ -290,18 +300,20 @@
       },
       {
         "category": "supplyChainRisk",
-        "example": "npm/fflate@0.7.3",
+        "example": "npm/fflate@0.7.5",
         "name": "gptAnomaly",
         "severity": "low",
         "package": "fflate",
-        "version": "0.7.3",
+        "version": "0.7.5",
         "dependencyEvidence": {
           "source": "package-lock.json",
-          "paths": [],
-          "reachability": "unknown",
-          "unresolved": true,
-          "reason": "fflate@0.7.3 not found in the current dependency inventory"
-        }
+          "paths": [
+            "metaplate > satori > @shuding/opentype.js > fflate",
+            "metaplate > satori > fflate"
+          ],
+          "reachability": "runtime-peer"
+        },
+        "dependencyPath": "metaplate > satori > @shuding/opentype.js > fflate"
       },
       {
         "category": "quality",
@@ -353,17 +365,17 @@
       },
       {
         "category": "maintenance",
-        "example": "npm/metaplate@0.8.4",
+        "example": "npm/metaplate@0.9.0",
         "name": "unmaintained",
         "severity": "low",
         "package": "metaplate",
-        "version": "0.8.4",
+        "version": "0.9.0",
         "dependencyEvidence": {
           "source": "package-lock.json",
           "paths": [],
           "reachability": "unknown",
           "unresolved": true,
-          "reason": "metaplate@0.8.4 not found in the current dependency inventory"
+          "reason": "metaplate@0.9.0 not found in the current dependency inventory"
         }
       },
       {
@@ -386,7 +398,7 @@
   },
   "provenance": {
     "importedFrom": "Socket CLI export",
-    "inputSha256": "374985ebce825156c6235ab3bcb698e28fc8e39297591e0355a0db6a9b125fd8",
+    "inputSha256": "e00e3bd39286efea756f9a552031229d02c26f1711701e5aeebc301658319c35",
     "dependencyEvidence": "package-lock.json via dependency-model.mjs"
   }
 }
