@@ -13,7 +13,7 @@ npx metaplate render og.render.mjs --out public
 ```
 
 While designing a plate, [`metaplate preview`](preview.md) serves the same
-module as a live gallery that reloads on every save.
+module as a live gallery that reloads on every save, image files included.
 
 ## A render module
 
