@@ -2,7 +2,7 @@ import { rm } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
 import { markFailed, writeStderr, writeStdout } from "./io.js";
-import { formatVerifyPath, parseRenderInvocation } from "./args.js";
+import { formatVerifyPath, parseRenderInvocation, type RenderInvocation } from "./args.js";
 import {
   importRenderModule,
   peerVersions,
@@ -15,6 +15,7 @@ import {
   resolveRenderJobs,
   writeFileAtomic,
   writeHtmlPages,
+  RenderInputTracker,
   type HtmlOutcome,
   type PlannedHtmlPage,
   type RenderOutcome,
@@ -51,12 +52,24 @@ function warn(message: string): void {
 /**
  * `metaplate render`: loads a render module, writes every page at every size
  * into the output directory, verifies each file on disk, and writes the
- * manifest only when the whole set succeeded. With `--incremental`, a page
- * whose input hash matches the previous manifest, and whose file still
- * matches that manifest's hash, is reused instead of rendered.
+ * manifest only when the whole set succeeded. With `--incremental`, an image
+ * is reused instead of rendered when its input hash matches the previous
+ * manifest, every file it read still has the contents that manifest
+ * recorded, and its own file still matches that manifest's hash.
  */
 export async function runRender(args: string[]): Promise<void> {
   const invocation = parseRenderInvocation(args);
+  // Installed before the module loads, so an image file it reads at its top
+  // level is recorded for every card.
+  const tracker = new RenderInputTracker();
+  try {
+    await renderWith(invocation, tracker);
+  } finally {
+    tracker.dispose();
+  }
+}
+
+async function renderWith(invocation: RenderInvocation, tracker: RenderInputTracker): Promise<void> {
   const root = process.cwd();
   let images;
   let pages: PlannedHtmlPage[];
@@ -92,6 +105,8 @@ export async function runRender(args: string[]): Promise<void> {
     outDir: invocation.outDir,
     concurrency: invocation.concurrency,
     peers: await peerVersions(invocation.module),
+    root,
+    tracker,
     checks: {
       targets: invocation.socialTargets,
       ...(invocation.maxFileSize === undefined ? {} : { maxFileSize: invocation.maxFileSize }),

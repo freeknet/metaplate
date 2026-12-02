@@ -322,8 +322,10 @@ describe("renderFiles", { timeout: 30_000 }, () => {
       expect(verifyImage(bytes, image.size, "png").format).toBe("png");
       expect(Object.keys(image)).toEqual([
         "path", "url", "route", "variant", "size", "format", "contentType", "bytes", "sha256", "verified", "inputHash",
+        "inputs",
       ]);
       expect(image.inputHash).toMatch(/^[0-9a-f]{64}$/);
+      expect(image.inputs).toEqual([]);
     }
   });
 
@@ -591,6 +593,7 @@ ${body}
         sha256: sha256(completePng(1080, 1080)),
         verified: true,
         inputHash: null,
+        inputs: [],
         valid: true,
         issues: [],
         reused: false,
@@ -791,6 +794,49 @@ export default {
     expect(human.stdout).toContain("Rendered 0 and reused 4 unchanged of 4 images into public; manifest public/metaplate-manifest.json");
   });
 
+  it("with --incremental, renders again the images whose recorded input files changed", async () => {
+    const cwd = await project({
+      "logo.svg": "logo 1",
+      "scene.svg": "scene 1",
+      // What metaplate/assets does under metaplate render, through the
+      // recorder the CLI bundle installs on globalThis.
+      "og.render.mjs": fakeModule(`
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+const record = (file) => globalThis[Symbol.for("metaplate.render-input-recorder/1")]?.(
+  path.resolve(file), createHash("sha256").update(readFileSync(file)).digest("hex"));
+record("logo.svg");
+const base = plate({ fingerprint: "1" });
+export default {
+  plate: { ...base, variants: [], artifact: async (route, copy) => {
+    if (route === "/a") record("scene.svg");
+    return base.artifact(route, copy);
+  } },
+  pages: [{ route: "/a", copy: {} }, { route: "/b", copy: {} }],
+};`),
+    });
+    const build = () => {
+      const result = runCli(bundlePath, ["render", "--json", "--incremental", "og.render.mjs"], cwd);
+      expect(result.stderr).toBe("");
+      expect(result.status).toBe(0);
+      return (JSON.parse(result.stdout) as { images: (ManifestImage & { reused: boolean })[] }).images;
+    };
+    const first = build();
+    expect(first.map((image) => [image.path, image.reused, image.inputs.map((input) => input.path)])).toEqual([
+      ["a/og-image.png", false, ["logo.svg", "scene.svg"]],
+      ["b/og-image.png", false, ["logo.svg"]],
+    ]);
+    expect(build().map((image) => image.reused)).toEqual([true, true]);
+    await writeFile(path.join(cwd, "scene.svg"), "scene 2");
+    expect(build().map((image) => image.reused)).toEqual([false, true]);
+    // A file the module read while loading counts for every image.
+    await writeFile(path.join(cwd, "logo.svg"), "logo 2");
+    expect(build().map((image) => image.reused)).toEqual([false, false]);
+    const manifest = JSON.parse(await readFile(path.join(cwd, "public", "metaplate-manifest.json"), "utf8"));
+    expect(manifest.images[1].inputs).toEqual([{ path: "logo.svg", sha256: sha256(Buffer.from("logo 2")) }]);
+  });
+
   it("with --incremental, warns about a manifest it cannot read and renders everything", async () => {
     const cwd = await project({
       "og.render.mjs": fakeModule(`export default { plate: plate({ fingerprint: "1" }), pages: [{ copy: {} }] };`),
@@ -893,12 +939,20 @@ describe("incremental inputs", () => {
     const entry = {
       path: "a/og.png", url: "/a/og.png", route: "/a", variant: null, size: LANDSCAPE, format: "png",
       contentType: "image/png", bytes: 10, sha256: "a".repeat(64), verified: true, inputHash: "b".repeat(64),
+      inputs: [{ path: "art/scene.svg", sha256: "c".repeat(64) }],
     };
     const file = path.join(dir, "manifest.json");
-    // An entry from before inputHash existed, or with a malformed field, is never reused.
+    // An entry from before inputHash or inputs existed, or with a malformed field, is never reused.
     await writeFile(file, JSON.stringify({
       schemaVersion: 1,
-      images: [entry, { ...entry, path: "b/og.png", inputHash: undefined }, { ...entry, path: "c/og.png", bytes: -1 }],
+      images: [
+        entry,
+        { ...entry, path: "b/og.png", inputHash: undefined },
+        { ...entry, path: "c/og.png", bytes: -1 },
+        { ...entry, path: "d/og.png", inputs: undefined },
+        { ...entry, path: "e/og.png", inputs: [{ path: "", sha256: "c".repeat(64) }] },
+        { ...entry, path: "f/og.png", inputs: [{ path: "x.svg", sha256: "nope" }] },
+      ],
     }));
     expect([...(await readPreviousManifest(file, warn)).keys()]).toEqual(["a/og.png"]);
 

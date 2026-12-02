@@ -182,7 +182,9 @@ module whose default export is `{ plate, pages: [{ route, copy }] }`, writes
 every page at every size to the path its metadata URL names, verifies each
 file, and records them in a checksummed manifest. `--target` also fails a card
 that breaks a platform's rules, such as WhatsApp's 600 KB limit. `--incremental`
-re-renders only the pages whose copy, plate, or installed renderer changed.
+re-renders only the pages whose copy, plate, installed renderer, or image files
+changed: files read through `metaplate/assets` are tracked per card, and a
+plate's `inputs` option lists the ones it reads with `fs`.
 
 ```sh
 npx metaplate render og.render.mjs --out public

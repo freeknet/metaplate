@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
 import { lstat, mkdir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -9,6 +10,8 @@ import type { SocialTarget } from "../verify/compatibility-profiles.js";
 import { verifyPlateImage } from "../verify/social-verification.js";
 import { assertVersionToken } from "../metadata/image-version.js";
 import { copyIdentity, taggedSerialize } from "../core/stable-hash.js";
+import { projectFilePath } from "../core/project-path.js";
+import { addRenderInputListener } from "../core/render-inputs.js";
 import { METAPLATE_VERSION } from "../core/version.js";
 import type { SocialMetaInput } from "../metadata/meta-tags.js";
 import type { SocialMetaOptions } from "../metadata/page-tags.js";
@@ -70,6 +73,12 @@ export type RenderablePlate<Copy> = {
    * `metaplate preview` uses it, when present, to draw layout debug boxes.
    */
   renderSvg?(copy: Copy, options?: { debug?: boolean }): Promise<string>;
+  /**
+   * The files the card for `copy` reads without a Metaplate reader, whose
+   * contents `metaplate render` hashes into its manifest entry; a plate's
+   * `inputs` option.
+   */
+  inputs?(copy: Copy): readonly (string | URL)[];
 };
 
 /** One page to render: its route and the copy the plate renders for it. */
@@ -134,6 +143,17 @@ export type PlannedImage = {
   version?: string;
 };
 
+/** One file an image read while it rendered, and the SHA-256 of its contents then. */
+export type RenderInput = {
+  /**
+   * POSIX path relative to the directory the command ran in (with `../` for
+   * a file outside it), or an absolute path for a file on another Windows
+   * drive.
+   */
+  path: string;
+  sha256: string;
+};
+
 export type ManifestImage = {
   path: string;
   /**
@@ -156,6 +176,13 @@ export type ManifestImage = {
    * or the copy cannot be serialized.
    */
   inputHash: string | null;
+  /**
+   * The files the image read while it rendered: those read through
+   * `readImageAsset` and `fileImageLoader`, and those the plate's `inputs`
+   * names, sorted by path. `--incremental` reuses the image only while every
+   * one still has this SHA-256.
+   */
+  inputs: RenderInput[];
 };
 
 export type RenderIssue = { severity: "error"; message: string };
@@ -570,9 +597,9 @@ export async function inputHash(image: PlannedImage, peers: PeerVersions): Promi
 }
 
 /**
- * Reuses the file a previous run wrote when its input hash is unchanged and
- * the file still hashes to what that run recorded and still passes
- * `verifyImage`. Returns `undefined` whenever it cannot prove that, so the
+ * Reuses the file a previous run wrote when its input hash is unchanged,
+ * every file it read still has the contents that run recorded, and the file
+ * still hashes to what that run recorded and still passes `verifyImage`. Returns `undefined` whenever it cannot prove that, so the
  * image renders instead.
  */
 async function reuseImage(
@@ -581,8 +608,12 @@ async function reuseImage(
   hash: string | null,
   realRoot: string,
   checks: RenderTargetChecks | undefined,
+  files: InputDigests,
 ): Promise<ManifestImage | undefined> {
   if (hash === null || previous?.inputHash !== hash || typeof image.plate.image !== "function") return undefined;
+  // The same code and copy read the same files, so the files the previous
+  // render read are the ones to compare.
+  if (!(await files.unchanged(previous.inputs))) return undefined;
   await assertSafeTarget(image, realRoot, "reuse");
   const existing = await readFile(image.target).catch(() => undefined);
   if (!existing || existing.byteLength !== previous.bytes || sha256(existing) !== previous.sha256) return undefined;
@@ -682,7 +713,7 @@ async function writeImage(
   realRoot: string,
   hash: string | null,
   checks: RenderTargetChecks | undefined,
-): Promise<ManifestImage> {
+): Promise<Omit<ManifestImage, "inputs">> {
   const artifact = image.version === undefined
     ? await image.plate.artifact(image.route, image.copy)
     : await image.plate.artifact(image.route, image.copy, { version: image.version });
@@ -718,6 +749,120 @@ async function writeImage(
   };
 }
 
+/**
+ * Collects the files each image reads while it renders, through the recorder
+ * `readImageAsset` and `fileImageLoader` report to. `metaplate render`
+ * creates it before importing the render module, so a file read while the
+ * module loads (an image read at its top level) counts for every image, and
+ * a file read while one image renders counts for that image alone.
+ */
+export class RenderInputTracker {
+  readonly #scope = new AsyncLocalStorage<Map<string, string>>();
+  readonly #shared = new Map<string, string>();
+  readonly #stop: () => void;
+
+  constructor() {
+    this.#stop = addRenderInputListener({
+      claim: (file, sha256) => {
+        const card = this.#scope.getStore();
+        if (card !== undefined) addInput(card, file, sha256);
+        return card !== undefined;
+      },
+      shared: (file, sha256) => addInput(this.#shared, file, sha256),
+    });
+  }
+
+  /**
+   * Runs `task` and returns its result with the files read during it and
+   * those read outside any image, by absolute path.
+   */
+  async collect<T>(task: () => Promise<T>): Promise<{ result: T; files: Map<string, string> }> {
+    const files = new Map<string, string>();
+    const result = await this.#scope.run(files, task);
+    for (const [file, sha256] of this.#shared) addInput(files, file, sha256);
+    return { result, files };
+  }
+
+  /** Stops listening; later reads are not recorded. */
+  dispose(): void {
+    this.#stop();
+  }
+}
+
+/**
+ * Keeps the first digest recorded for a file. A file that changes during a
+ * run then fails the next run's comparison and renders again, rather than
+ * passing it with bytes the card never drew.
+ */
+function addInput(files: Map<string, string>, file: string, sha256: string): void {
+  if (!files.has(file)) files.set(file, sha256);
+}
+
+/** Names a rejected value in an error message, for values JSON cannot write too. */
+function describeValue(value: unknown): string {
+  try {
+    return JSON.stringify(value) ?? String(value);
+  } catch {
+    return String(value);
+  }
+}
+
+/** Reads and hashes input files once per run, however many images name them. */
+class InputDigests {
+  readonly #digests = new Map<string, Promise<string | undefined>>();
+
+  constructor(readonly root: string) {}
+
+  /** The SHA-256 of `file`'s contents, or `undefined` when it cannot be read. */
+  digest(file: string): Promise<string | undefined> {
+    let digest = this.#digests.get(file);
+    if (digest === undefined) {
+      digest = readFile(file).then((bytes) => sha256(bytes), () => undefined);
+      this.#digests.set(file, digest);
+    }
+    return digest;
+  }
+
+  /** True when every recorded input still has its recorded contents. */
+  async unchanged(inputs: readonly RenderInput[]): Promise<boolean> {
+    const current = await Promise.all(inputs.map((input) => this.digest(path.resolve(this.root, input.path))));
+    return inputs.every((input, index) => current[index] === input.sha256);
+  }
+
+  /** Hashes the files the plate's `inputs` names for this image's copy. */
+  async declared(image: PlannedImage): Promise<Map<string, string>> {
+    const files = new Map<string, string>();
+    if (typeof image.plate.inputs !== "function") return files;
+    const named: unknown = image.plate.inputs(image.copy);
+    if (!Array.isArray(named)) throw new TypeError("inputs must return an array of file paths");
+    for (const file of named as unknown[]) {
+      if (!(typeof file === "string" && file !== "") && !(file instanceof URL)) {
+        throw new TypeError(`inputs must return file paths or file: URLs; received ${describeValue(file)}`);
+      }
+      const target = projectFilePath(file, this.root, "input");
+      const digest = await this.digest(target);
+      if (digest === undefined) throw new Error(`inputs names ${target}, which cannot be read`);
+      addInput(files, target, digest);
+    }
+    return files;
+  }
+
+  /**
+   * Manifest entries for `files`, sorted: paths relative to the root, with
+   * `../` for a file outside it, so the manifest names no machine's directory
+   * layout. Only a file on another Windows drive keeps its absolute path.
+   */
+  entries(files: ReadonlyMap<string, string>): RenderInput[] {
+    return [...files]
+      .map(([file, digest]) => {
+        const relative = path.relative(this.root, file);
+        const portable = relative !== "" && !path.isAbsolute(relative);
+        return { path: portable ? relative.split(path.sep).join("/") : file, sha256: digest };
+      })
+      .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  }
+}
+
 export type RenderFilesOptions = {
   outDir: string;
   concurrency: number;
@@ -729,6 +874,16 @@ export type RenderFilesOptions = {
   peers?: PeerVersions;
   /** Platform checks each file must pass, as `metaplate verify --target` applies them. */
   checks?: RenderTargetChecks;
+  /**
+   * The directory relative `inputs` paths resolve against and manifest input
+   * paths are written relative to; defaults to `process.cwd()`.
+   */
+  root?: string;
+  /**
+   * Collects the files each image reads. Given, it also sees reads made
+   * before rendering began; otherwise one is created for this call.
+   */
+  tracker?: RenderInputTracker;
 };
 
 const NO_PEERS: PeerVersions = Object.freeze({ satori: null, "@resvg/resvg-js": null, "@resvg/resvg-wasm": null });
@@ -740,29 +895,52 @@ export async function renderFiles(
 ): Promise<RenderOutcome[]> {
   await mkdir(options.outDir, { recursive: true });
   const realRoot = await realpath(options.outDir);
-  return mapConcurrent(images, options.concurrency, async (image) => {
-    let outcome: RenderOutcome;
-    try {
-      const hash = await inputHash(image, options.peers ?? NO_PEERS);
-      const reused = options.previous
-        ? await reuseImage(image, options.previous.get(image.path), hash, realRoot, options.checks)
-        : undefined;
-      outcome = reused
-        ? { ...reused, valid: true, issues: [], reused: true }
-        : { ...(await writeImage(image, realRoot, hash, options.checks)), valid: true, issues: [], reused: false };
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      outcome = {
-        path: image.path,
-        route: image.route,
-        variant: image.variant,
-        valid: false,
-        issues: [{ severity: "error", message }],
-      };
+  const files = new InputDigests(path.resolve(options.root ?? process.cwd()));
+  const tracker = options.tracker ?? new RenderInputTracker();
+  try {
+    return await mapConcurrent(images, options.concurrency, async (image) => {
+      const outcome = await renderOne(image, options, realRoot, files, tracker);
+      options.onOutcome?.(outcome);
+      return outcome;
+    });
+  } finally {
+    if (options.tracker === undefined) tracker.dispose();
+  }
+}
+
+/** Reuses or renders one image, and records the files it read. */
+async function renderOne(
+  image: PlannedImage,
+  options: RenderFilesOptions,
+  realRoot: string,
+  files: InputDigests,
+  tracker: RenderInputTracker,
+): Promise<RenderOutcome> {
+  let outcome: RenderOutcome;
+  try {
+    const hash = await inputHash(image, options.peers ?? NO_PEERS);
+    const reused = options.previous
+      ? await reuseImage(image, options.previous.get(image.path), hash, realRoot, options.checks, files)
+      : undefined;
+    if (reused) {
+      outcome = { ...reused, valid: true, issues: [], reused: true };
+    } else {
+      const declared = await files.declared(image);
+      const { result, files: read } = await tracker.collect(() => writeImage(image, realRoot, hash, options.checks));
+      for (const [file, digest] of declared) addInput(read, file, digest);
+      outcome = { ...result, inputs: files.entries(read), valid: true, issues: [], reused: false };
     }
-    options.onOutcome?.(outcome);
-    return outcome;
-  });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    outcome = {
+      path: image.path,
+      route: image.route,
+      variant: image.variant,
+      valid: false,
+      issues: [{ severity: "error", message }],
+    };
+  }
+  return outcome;
 }
 
 /** One manifest entry's own fields, in the manifest's order. */
@@ -779,13 +957,14 @@ function copyManifestImage(image: ManifestImage): ManifestImage {
     sha256: image.sha256,
     verified: image.verified,
     inputHash: image.inputHash,
+    inputs: image.inputs.map((input) => ({ path: input.path, sha256: input.sha256 })),
   };
 }
 
 /**
  * The manifest written beside the images; `schemaVersion` changes only on a
- * breaking change, so `inputHash` (added within version 1) is one readers
- * may not know.
+ * breaking change, so `inputHash` and `inputs` (added within version 1) are
+ * ones readers may not know.
  */
 export function renderManifest(images: readonly ManifestImage[]) {
   return {
@@ -805,7 +984,15 @@ function isSha256(value: unknown): value is string {
   return typeof value === "string" && HEX_SHA256.test(value);
 }
 
-/** Narrows one entry of a previous manifest; anything malformed is not reused. */
+function isInputList(value: unknown): value is RenderInput[] {
+  return Array.isArray(value) &&
+    value.every((input) => isObject(input) && typeof input.path === "string" && input.path !== "" && isSha256(input.sha256));
+}
+
+/**
+ * Narrows one entry of a previous manifest; anything malformed is not reused,
+ * nor is an entry from before `inputs` existed, whose files were never recorded.
+ */
 function previousEntry(value: unknown): ManifestImage | undefined {
   if (!isObject(value) || !isObject(value.size)) return undefined;
   const { path: file, url, route, variant, size, format, contentType, bytes, verified } = value;
@@ -814,7 +1001,7 @@ function previousEntry(value: unknown): ManifestImage | undefined {
     (variant === null || typeof variant === "string") &&
     isDimension(size.width) && isDimension(size.height) && FORMATS.includes(format) &&
     typeof contentType === "string" && isDimension(bytes) && typeof verified === "boolean" &&
-    isSha256(value.sha256) && isSha256(value.inputHash);
+    isSha256(value.sha256) && isSha256(value.inputHash) && isInputList(value.inputs);
   if (!valid) return undefined;
   return copyManifestImage(value as unknown as ManifestImage);
 }

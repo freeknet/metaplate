@@ -5,6 +5,7 @@ import {
   createRasterPlate,
   fetchShapedView,
   satoriFrames,
+  type RenderInputsOption,
   type ResvgRenderOptions,
 } from "./raster.js";
 import type { RasterRenderGuards } from "./guards.js";
@@ -12,7 +13,7 @@ import type { SvgOgDefinition } from "./svg.js";
 import { webSha256 } from "../core/stable-hash.js";
 import type { SatoriRender } from "./svg-plate.js";
 
-export type { RenderedPixels } from "./raster.js";
+export type { RenderedPixels, RenderInputsOption } from "./raster.js";
 
 export {
   MEMORY_RENDER_CACHE_DEFAULTS,
@@ -89,7 +90,7 @@ export type EdgeResvgOptions = Omit<ResvgRenderOptions, "font" | "logLevel"> & {
   wasm?: EdgeWasmSource;
 };
 
-export type EdgeOgDefinition<Copy, Variant extends string = string> = SvgOgDefinition<Copy, Variant> & {
+export type EdgeOgDefinition<Copy, Variant extends string = string> = SvgOgDefinition<Copy, Variant> & RenderInputsOption<Copy> & {
   /** Resvg rendering controls and the `@resvg/resvg-wasm` module. */
   resvg?: EdgeResvgOptions;
   /**

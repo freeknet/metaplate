@@ -6,6 +6,7 @@ import {
   createRasterPlate,
   satoriFrames,
   type OutputEncoder,
+  type RenderInputsOption,
   type ResvgRenderOptions,
 } from "./raster.js";
 import type { RasterRenderGuards } from "./guards.js";
@@ -27,6 +28,7 @@ export type {
   EncoderFormat,
   OutputEncoder,
   RenderedPixels,
+  RenderInputsOption,
   ResvgRenderOptions,
 } from "./raster.js";
 
@@ -70,7 +72,7 @@ export type {
   RenderPage,
 } from "./files.js";
 
-export type NodeOgDefinition<Copy, Variant extends string = string> = SvgOgDefinition<Copy, Variant> & {
+export type NodeOgDefinition<Copy, Variant extends string = string> = SvgOgDefinition<Copy, Variant> & RenderInputsOption<Copy> & {
   /** Resvg rendering controls such as background and font configuration. */
   resvg?: ResvgRenderOptions;
   /** Headers added to Web Responses returned by `response` and `handler`. */
