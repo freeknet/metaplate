@@ -695,7 +695,7 @@ differences bite in practice:
     property is undefined.
   - A `<style>` element in the tree applies its rules (selectors, `@media` on
     the image size, nesting) with `createSvgOg`, `createNodeOg`, and
-    `createEdgeOg` on Satori 0.51.0 or later; the audited 0.63.2 supports it.
+    `createEdgeOg` on Satori 0.51.0 or later; the audited 0.64.3 supports it.
     `createNextOg` ignores `<style>`, because `next/og` bundles its own older
     Satori (0.29.0 in Next.js 16.4).
   - An undefined `var()` without a fallback draws nothing and raises no error
@@ -846,7 +846,7 @@ with both reports all of them.
 - **`lineClamp`** walks the same element tree, calling nested function
   components, and reports each element whose inline truncation Satori ignores.
   Satori raises no error for these, and `overflow` cannot catch them, because
-  the full text still fits its container. Satori 0.63.2 applies:
+  the full text still fits its container. Satori 0.63.2 and 0.64.3 apply:
   - `lineClamp` only on an element whose display is `block`. A `display` the
     element does not set is the default for its tag, as in Satori: `block` for
     `div`, `p`, headings, and the other block elements, `inline` for `span`,

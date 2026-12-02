@@ -7,7 +7,7 @@
 [![CI](https://github.com/freeknet/metaplate/actions/workflows/ci.yml/badge.svg)](https://github.com/freeknet/metaplate/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/freeknet/metaplate/actions/workflows/codeql.yml/badge.svg)](https://github.com/freeknet/metaplate/actions/workflows/codeql.yml)
 [![npm](https://img.shields.io/npm/v/metaplate)](https://www.npmjs.com/package/metaplate)
-[![Socket Badge](https://badge.socket.dev/npm/package/metaplate/0.8.4)](https://socket.dev/npm/package/metaplate/overview/0.8.4)
+[![Socket Badge](https://badge.socket.dev/npm/package/metaplate/0.9.0)](https://socket.dev/npm/package/metaplate/overview/0.9.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 Composable, framework-neutral Open Graph image tooling for TypeScript.
@@ -197,7 +197,8 @@ npx metaplate render og.render.mjs --out public
 `metaplate preview` serves a local gallery of the same render module: every
 page at every size with its metadata and `--target` checks, a switch for
 Satori's layout debug boxes, and 1.91:1, 2:1, and 1:1 crop overlays. Saving
-the module or a local file it imports reloads every open gallery.
+the module, a local file it imports, or an image file a card draws reloads every
+open gallery.
 
 ```sh
 npx metaplate preview og.render.mjs
