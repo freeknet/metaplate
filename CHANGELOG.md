@@ -5,6 +5,8 @@ All notable changes to Metaplate are documented in this file. The project uses
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-02
+
 ### Documentation
 
 - Getting started guide: what copy, plates, contracts, and routes are, where
@@ -1444,7 +1446,8 @@ reflects that `render` may return any consumer-encoded format ([#54]).
 - Typed package exports for framework-neutral, rendering, Node.js, Next.js,
   font, and PNG entry points.
 
-[Unreleased]: https://github.com/freeknet/metaplate/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/freeknet/metaplate/compare/v0.9.2...HEAD
+[0.9.2]: https://github.com/freeknet/metaplate/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/freeknet/metaplate/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/freeknet/metaplate/compare/v0.8.4...v0.9.0
 [0.8.4]: https://github.com/freeknet/metaplate/compare/v0.8.3...v0.8.4

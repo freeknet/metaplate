@@ -3,7 +3,7 @@ import { validateDeploymentManifest } from "../../scripts/release/verify-deploym
 
 const base = {
   schemaVersion: 1,
-  release: "0.9.1",
+  release: "0.9.2",
   status: "in-progress",
   policy: {
     certifiedRequires: [
