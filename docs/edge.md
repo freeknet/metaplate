@@ -94,7 +94,7 @@ export const config = { path: "/og/:slug" };
 ```
 
 npm packages in `node_modules` are imported by name and the Netlify CLI
-bundles them. The audited Satori 0.63.2 exports both `satori/standalone` and
+bundles them. The audited Satori 0.64.3 exports both `satori/standalone` and
 `satori/layout.wasm`. In Deno, copy the same two files next to the module and
 fetch them on the first render instead:
 
