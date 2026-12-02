@@ -79,6 +79,7 @@ encoder needs that encoder's type, and the rest need `"image/png"`.
 | `resvg` | Resvg options | Rendering controls such as `background`. Settings that change the size are rejected. |
 | `headers` | `HeadersInit` | Added to responses. `Content-Type`, `Content-Length`, and `Content-Encoding` are owned by the plate, and setting them throws. |
 | `etag` | `boolean \| "sha256"` | Adds a strong ETag computed from the final bytes. |
+| `inputs` | `(copy) => (string \| URL)[]` | Files the card reads without a Metaplate reader, such as a photo read with `fs`. [`metaplate render --incremental`](render-cli.md#incremental-builds) renders the card again when one changes. `createTakumiOg` takes it too. |
 
 ### `createNodeOg` only
 
@@ -119,7 +120,7 @@ view (`plate.variant("square")`) behaves the same way, for that size.
 | `renderSvg` | Yes | Yes | Yes | |
 | `render` | | Yes | Yes | Yes |
 | `renderPixels`, `artifact`, `response` | | Yes | Yes | |
-| `fingerprint`, `cached` | | Yes | Yes | |
+| `fingerprint`, `inputs`, `cached` | | Yes | Yes | |
 | `handler` | | Yes | | Yes |
 | `handlerFrom`, `fetchable`, `fetchableFrom` | | Yes | Yes | Yes |
 
@@ -162,11 +163,12 @@ These build no image and load no renderer, so a page can call them freely.
 | `variants` | Every declared name, in order. |
 | `variant(name)` | The same plate at that variant's size, path, and alt. |
 
-### Caching
+### Caching and incremental builds
 
 | Member | Returns |
 | --- | --- |
 | `fingerprint()` | `Promise<string>` identifying what this view renders, apart from copy. Code the component imports is not seen, which is what `revision` is for. |
+| `inputs(copy)` | The files the `inputs` option names for `copy`, or `[]` without it. `metaplate render` hashes them for [`--incremental`](render-cli.md#files-a-card-reads). |
 | `cached(options?)` | A view that renders each distinct copy once, with the plate's route forms; its `handlerFrom` and `fetchableFrom` take the same `{ signed }` option. See [Caching renders](rendering.md#caching-renders). |
 
 ## Calling members on their own

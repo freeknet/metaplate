@@ -7,6 +7,7 @@
  * against your own origin for fixed files.
  */
 
+import { createHash } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { memoizeLoad } from "../core/bytes.js";
@@ -18,6 +19,7 @@ import {
   type ImageAssetOptions,
 } from "./asset.js";
 import { projectFilePath } from "../core/project-path.js";
+import { renderInputRecorder } from "../core/render-inputs.js";
 import { allowedOrigins, cacheSizeFrom, memoizeByUrl, originCheck } from "../core/remote-policy.js";
 import {
   REMOTE_IMAGE_ACCEPT,
@@ -60,16 +62,14 @@ function withSource(error: unknown, source: string): unknown {
   return error;
 }
 
-/**
- * Reads a project image file, such as a logo, into an `imageAsset`. Relative
- * paths resolve against `cwd`; a `file:` URL is read as is. The file's size
- * is checked against `maxBytes` before it is read.
- */
-export async function readImageAsset(
+/** An image file read into an asset, with what `metaplate render` records about it. */
+type LoadedImageFile = { asset: ImageAsset; target: string; sha256: string | undefined };
+
+async function loadImageFile(
   file: string | URL,
-  options: FileImageOptions = {},
-): Promise<ImageAsset> {
-  assertImageAssetOptions(options);
+  options: FileImageOptions,
+  digest: boolean,
+): Promise<LoadedImageFile> {
   const target = projectFilePath(file, path.resolve(options.cwd ?? process.cwd()), "image");
   const maxBytes = options.maxBytes ?? IMAGE_ASSET_DEFAULTS.maxBytes;
   try {
@@ -80,23 +80,55 @@ export async function readImageAsset(
           "Resize it, or raise maxBytes if the card needs it",
       );
     }
-    return imageAsset(await readFile(target), options);
+    const bytes = await readFile(target);
+    const asset = imageAsset(bytes, options);
+    return { asset, target, sha256: digest ? createHash("sha256").update(bytes).digest("hex") : undefined };
   } catch (error) {
     throw withSource(error, target);
   }
 }
 
 /**
+ * Tells `metaplate render`, when it is the caller, that the card being
+ * rendered read this file, so `--incremental` renders it again when the
+ * file's bytes change.
+ */
+function recordImageFile(loaded: LoadedImageFile): ImageAsset {
+  if (loaded.sha256 !== undefined) renderInputRecorder()?.(loaded.target, loaded.sha256);
+  return loaded.asset;
+}
+
+/**
+ * Reads a project image file, such as a logo, into an `imageAsset`. Relative
+ * paths resolve against `cwd`; a `file:` URL is read as is. The file's size
+ * is checked against `maxBytes` before it is read. Under `metaplate render`,
+ * the file's path and contents are recorded for the card being rendered, so
+ * `--incremental` renders it again when the file changes.
+ */
+export async function readImageAsset(
+  file: string | URL,
+  options: FileImageOptions = {},
+): Promise<ImageAsset> {
+  assertImageAssetOptions(options);
+  return recordImageFile(await loadImageFile(file, options, renderInputRecorder() !== undefined));
+}
+
+/**
  * Memoizes `readImageAsset` across renders, as `fileFontLoader` does for
  * fonts: the file is read on first use, and a failed read is retried on the
- * next render rather than memoized.
+ * next render rather than memoized. Every call, including one answered from
+ * memory, records the file for the card being rendered under
+ * `metaplate render`, as `readImageAsset` does.
  */
 export function fileImageLoader(
   file: string | URL,
   options: FileImageOptions = {},
 ): () => Promise<ImageAsset> {
   assertImageAssetOptions(options);
-  return memoizeLoad(() => readImageAsset(file, options));
+  // The digest is taken once, with the read, so a later call can record the
+  // file without holding its bytes.
+  const load = memoizeLoad(() => loadImageFile(file, options, true));
+  return async () => recordImageFile(await load());
 }
 
 /** Defaults for `remoteImageLoader`. */

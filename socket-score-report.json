@@ -119,13 +119,11 @@
         "version": "0.7.3",
         "dependencyEvidence": {
           "source": "package-lock.json",
-          "paths": [
-            "metaplate > satori > @shuding/opentype.js > fflate",
-            "metaplate > satori > fflate"
-          ],
-          "reachability": "runtime-peer"
-        },
-        "dependencyPath": "metaplate > satori > @shuding/opentype.js > fflate"
+          "paths": [],
+          "reachability": "unknown",
+          "unresolved": true,
+          "reason": "fflate@0.7.3 not found in the current dependency inventory"
+        }
       },
       {
         "category": "supplyChainRisk",
@@ -299,13 +297,11 @@
         "version": "0.7.3",
         "dependencyEvidence": {
           "source": "package-lock.json",
-          "paths": [
-            "metaplate > satori > @shuding/opentype.js > fflate",
-            "metaplate > satori > fflate"
-          ],
-          "reachability": "runtime-peer"
-        },
-        "dependencyPath": "metaplate > satori > @shuding/opentype.js > fflate"
+          "paths": [],
+          "reachability": "unknown",
+          "unresolved": true,
+          "reason": "fflate@0.7.3 not found in the current dependency inventory"
+        }
       },
       {
         "category": "quality",

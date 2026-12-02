@@ -5,6 +5,37 @@ All notable changes to Metaplate are documented in this file. The project uses
 
 ## [Unreleased]
 
+### Fixed
+
+- `metaplate render --incremental` reused a card after an image file it draws
+  changed under the same path, including one read through `fileImageLoader`.
+  Each manifest entry now has an `inputs` list: every file read through
+  `readImageAsset` or `fileImageLoader` while that card rendered (or while the
+  render module loaded, which counts for every card), with the SHA-256 of its
+  contents. `--incremental` reuses a card only while each of those files still
+  has that hash. Entries written by earlier versions have no `inputs`, so the
+  first `--incremental` build after upgrading renders every image.
+
+### Added
+
+- An `inputs: (copy) => paths` option for `createNodeOg`, `createEdgeOg`, and
+  `createTakumiOg`: files a card reads with plain `fs`, such as a product photo
+  whose path the copy names. `metaplate render` hashes them into the card's
+  `inputs`, so `--incremental` renders it again when one changes. A listed file
+  that cannot be read fails that card. Plates gain a matching `inputs(copy)`
+  member, and the option's source is part of `fingerprint()`.
+
+### Changed
+
+- The audited Satori release is now 0.64.3, the version a fresh install of
+  Metaplate selects (it was 0.63.2). The `satori` peer range is unchanged
+  (`>=0.38.2 <1`). Satori 0.64 lays out at 1/64 px and snaps box edges and text
+  baselines to device pixels, as Chrome does, so a card can differ from its 0.63
+  rendering by about a pixel; 0.64.1 also moves Satori to a patched `fflate`.
+  The tests that pin each render guard to Satori's real behavior pass on it.
+  Run `npm install satori@0.64`
+  to move an existing project.
+
 ## [0.9.0] - 2026-11-26
 
 ### Added
