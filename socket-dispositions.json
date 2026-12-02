@@ -7,7 +7,7 @@
   "export": {
     "artifact": "socket-score-report.json",
     "generatedAt": "2026-11-25",
-    "sha256": "c1fee1fceb51af268e59583592b9be6282dff6c8c36969d1f0c60782917acaec"
+    "sha256": "87eeb896b8f8c76f4e67b32b2e2cdf17a1faab5d3834f34f2510eb791161e710"
   },
   "releasePolicy": {
     "blockSeverities": [

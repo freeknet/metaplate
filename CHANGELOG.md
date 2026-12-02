@@ -25,6 +25,17 @@ All notable changes to Metaplate are documented in this file. The project uses
   that cannot be read fails that card. Plates gain a matching `inputs(copy)`
   member, and the option's source is part of `fingerprint()`.
 
+### Changed
+
+- The audited Satori release is now 0.64.3, the version a fresh install of
+  Metaplate selects (it was 0.63.2). The `satori` peer range is unchanged
+  (`>=0.38.2 <1`). Satori 0.64 lays out at 1/64 px and snaps box edges and text
+  baselines to device pixels, as Chrome does, so a card can differ from its 0.63
+  rendering by about a pixel; 0.64.1 also moves Satori to a patched `fflate`.
+  The tests that pin each render guard to Satori's real behavior pass on it.
+  Run `npm install satori@0.64`
+  to move an existing project.
+
 ## [0.9.0] - 2026-11-26
 
 ### Added
