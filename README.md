@@ -153,11 +153,14 @@ route instead, such as `export const GET = og.handlerFrom(...)`
 ([Integrations](docs/integrations.md)).
 
 ```sh
-npx metaplate render cards.render.mjs --out public
+npx tsx scripts/render-cards.mts
 ```
 
-A plate written in JSX runs through a two-line `tsx` script instead; see
-[Write the image files](docs/getting-started.md#5-write-the-image-files).
+That script is two lines that run `metaplate render --out public` on
+`src/lib/cards.render.tsx` under `tsx`, because Node cannot load JSX on its own;
+[Write the image files](docs/getting-started.md#5-write-the-image-files) shows
+it and the render module. A plate written as plain objects in a `.mjs` file
+runs directly: `npx metaplate render cards.render.mjs --out public`.
 
 **4. Point each page at its card.** The contract gives the tags for a route and
 copy, which your framework puts in the page's `<head>`:

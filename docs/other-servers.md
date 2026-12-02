@@ -160,9 +160,13 @@ no framework:
 import { titleFor } from "./card.js";
 import { og } from "./og.js";
 
-const cards = og.fetchableFrom((request: Request) => ({
-  title: titleFor(new URL(request.url).pathname.split("/")[1]),
-}));
+// "/launch/og-image.png" → "launch"; "/og-image.png" → undefined, the home card.
+const slugOf = (request: Request) => {
+  const route = new URL(request.url).pathname.slice(0, -"/og-image.png".length);
+  return route ? decodeURIComponent(route.slice(1)) : undefined;
+};
+
+const cards = og.fetchableFrom((request: Request) => ({ title: titleFor(slugOf(request)) }));
 
 const fetch = (request: Request) =>
   new URL(request.url).pathname.endsWith("/og-image.png")
