@@ -3,8 +3,9 @@
 `metaplate preview` serves a local gallery of every image a
 [render module](render-cli.md#a-render-module) declares: each page at each
 size, rendered on request, with its metadata, its target checks, and
-switchable overlays. Save the module, or any local file it imports, and every
-open gallery reloads with the new renders. Nothing is written to disk.
+switchable overlays. Save the module, any local file it imports, or an image
+file a card draws, and every open gallery reloads with the new renders. Nothing
+is written to disk.
 
 ```sh
 npx metaplate preview og.render.mjs
@@ -77,6 +78,19 @@ Packages under `node_modules` keep their first-loaded instance, so font
 loaders and renderer peers stay warm. On older Node versions only the module
 file itself reloads, and the page and the terminal say so; restart the
 preview after editing an imported file.
+
+Image files reload the gallery too. The preview watches every file a card
+reads through `readImageAsset` or `fileImageLoader` from `metaplate/assets`,
+and every file the plate's [`inputs`](render-cli.md#files-a-card-reads)
+option names, the same files `metaplate render --incremental` records. A file
+the module reads at its top level is watched as soon as it loads; a file a
+card reads joins the watch once that card renders, since cards render on
+request. A file `inputs` names is watched even before it exists, so creating
+it reloads the gallery, and an `inputs` that returns something other than file
+paths fails that card with the message `metaplate render` gives. The reload
+imports the module afresh, so a `fileImageLoader` it creates reads the new
+bytes. A file read with plain `fs` and not listed in `inputs` is not watched;
+save the module to redraw it.
 
 Several file events from one save are collapsed into one reload, a save
 during a reload queues one more, and open pages reload through a

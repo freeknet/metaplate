@@ -873,7 +873,7 @@ export default { plate: plate(), pages };
   });
 });
 
-const NO_PEERS: PeerVersions = { satori: null, "@resvg/resvg-js": null, "@resvg/resvg-wasm": null };
+const NO_PEERS: PeerVersions = { satori: null, "@resvg/resvg-js": null, "@resvg/resvg-wasm": null, "takumi-js": null };
 
 describe("incremental inputs", () => {
   const out = path.resolve("render-out");
@@ -892,6 +892,8 @@ describe("incremental inputs", () => {
       inputHash(plan(plate, { title: "A", tags: ["x"] }, "/b"), NO_PEERS),
       inputHash(plan(fakePlate({ fingerprint: "v2" }), { title: "A", tags: ["x"] }), NO_PEERS),
       inputHash(plan(plate, { title: "A", tags: ["x"] }), { ...NO_PEERS, satori: "0.63.2" }),
+      // A Takumi release changes Takumi plates' bytes as a Satori one does.
+      inputHash(plan(plate, { title: "A", tags: ["x"] }), { ...NO_PEERS, "takumi-js": "2.22.1" }),
       inputHash(planImages([{ plate, pages: [{ route: "/a", copy: { title: "A", tags: ["x"] } }] }], out)[0]!, NO_PEERS),
     ]);
     expect(new Set([base, ...changed]).size).toBe(changed.length + 1);
@@ -924,6 +926,7 @@ describe("incremental inputs", () => {
       satori: await installed("satori"),
       "@resvg/resvg-js": await installed("@resvg/resvg-js"),
       "@resvg/resvg-wasm": await installed("@resvg/resvg-wasm"),
+      "takumi-js": await installed("takumi-js"),
     });
     const elsewhere = await temporary("peers");
     expect(await peerVersions(path.join(elsewhere, "og.render.mjs"))).toEqual(NO_PEERS);

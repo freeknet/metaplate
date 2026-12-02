@@ -1,13 +1,13 @@
 {
   "schemaVersion": 2,
   "package": "metaplate",
-  "version": "0.8.4",
-  "source": "https://socket.dev/npm/package/metaplate/alerts/0.8.4?tab=dependencies",
+  "version": "0.9.0",
+  "source": "https://socket.dev/npm/package/metaplate/alerts/0.9.0?tab=dependencies",
   "status": "complete",
   "export": {
     "artifact": "socket-score-report.json",
-    "generatedAt": "2026-11-25",
-    "sha256": "87eeb896b8f8c76f4e67b32b2e2cdf17a1faab5d3834f34f2510eb791161e710"
+    "generatedAt": "2026-12-02",
+    "sha256": "80648f5b3432cc4f9dbea8396f79b9b54d132ce49128f51dadff1b0e73e10673"
   },
   "releasePolicy": {
     "blockSeverities": [
@@ -41,23 +41,23 @@
       "reachability": "runtime-peer",
       "disposition": "accepted-with-evidence",
       "owner": "metaplate maintainers",
-      "reason": "Socket identifies a maintenance upgrade opportunity, not a vulnerability. The package is transitive to the release-tested Satori peer through @shuding/opentype.js, and this baseline does not establish a compatible upstream Satori update that removes it. The 0.6.0 evaluation of string.prototype.codepointat@1.0.1 through an npm override returned the same Socket scores and alert set while growing the lockfile from 700 to 773 packages, so the override remains rejected as a net-negative supply-chain change.",
+      "reason": "Socket identifies a maintenance upgrade opportunity, not a vulnerability. The package is transitive to the release-tested Satori peer through @shuding/opentype.js, which Satori 0.64.3 still pins at 1.4.0-beta.0, and this baseline does not establish a compatible upstream Satori update that removes it. The 0.6.0 evaluation of string.prototype.codepointat@1.0.1 through an npm override returned the same Socket scores and alert set while growing the lockfile from 700 to 773 packages, so the override remains rejected as a net-negative supply-chain change.",
       "expiry": "2027-04-30T00:00:00Z",
-      "evidence": "socket-score-report.json; Socket CLI deep score of metaplate@0.8.4 captured 2026-11-25 (socket package score npm metaplate@0.8.4 --json); raw export sha256 374985ebce825156c6235ab3bcb698e28fc8e39297591e0355a0db6a9b125fd8",
+      "evidence": "socket-score-report.json; Socket CLI deep score of metaplate@0.9.0 captured 2026-12-02 (socket package score npm metaplate@0.9.0 --json); raw export sha256 e00e3bd39286efea756f9a552031229d02c26f1711701e5aeebc301658319c35",
       "verification": "npm audit --audit-level=high; package-lock.json registry/integrity checks; npm run check:package; Node 20/22/24 and Linux/Windows/macOS CI matrix"
     },
     {
       "type": "obfuscatedFile",
       "severity": "high",
       "package": "caniuse-lite",
-      "version": "1.0.30001828",
+      "version": "1.0.30001829",
       "path": "metaplate > @react-router/dev > @babel/core > @babel/helper-compilation-targets > browserslist > caniuse-lite",
       "reachability": "runtime-peer-optional",
       "disposition": "accepted-with-evidence",
       "owner": "metaplate maintainers",
-      "reason": "Socket flags packed data, not hidden behavior. caniuse-lite 1.0.30001828, published 2026-11-24 by GitHub Actions with an SLSA v1 provenance attestation, replaced its data encoding: data/versionGroups.js and dist/unpacker/versionGroups.js were removed, data/featureSupport.js (an array of support bit flags) and data/regionVersions.js were added, each data/features/*.js entry now holds a run-length string over printable ASCII, and dist/unpacker/feature.js, agents.js, and region.js were rewritten to decode it. The decoder is documented in its own comments (tokens 0-34 index featureSupport, 35-37 prefix rarer values, 38-92 are bijective base-55 run lengths) and its only identifier resembling obfuscation is a parameter named cipher holding the bit flags. A diff of the 1.0.30001809 and 1.0.30001828 tarballs found no eval, Function constructor, network, filesystem, child_process, or process.env use in any file. metaplate has no runtime dependencies and does not ship caniuse-lite; the lockfile reaches it only through the optional next peer and the development-only @react-router/dev fixture's Babel toolchain (browserslist), never through the required satori, @resvg/resvg-js, or react peers. The lockfile was moved from 1.0.30001809 to 1.0.30001828 so this disposition covers the version Socket resolved. Re-evaluate at the next Socket baseline capture.",
+      "reason": "Socket flags packed data, not hidden behavior. caniuse-lite 1.0.30001829, published 2026-11-28 by GitHub Actions through npm trusted publishing with an SLSA v1 provenance attestation, differs from the reviewed 1.0.30001828 only in its version and ten data files (data/agents.js, data/browserVersions.js, and eight data/features/*.js entries), each a module.exports object literal in the same run-length encoding; every file under dist/, including the decoders in dist/unpacker, is byte-identical to 1.0.30001828. A diff of the two tarballs found no require, eval, Function constructor, import(), network, filesystem, child_process, or process use in any changed file, and the tarball matches the registry's sha512 integrity. 1.0.30001828 itself replaced the older data encoding with this run-length format and rewrote dist/unpacker/feature.js, agents.js, and region.js to decode it; the decoder is documented in its own comments (tokens 0-34 index featureSupport, 35-37 prefix rarer values, 38-92 are bijective base-55 run lengths) and its only identifier resembling obfuscation is a parameter named cipher holding the bit flags. metaplate has no runtime dependencies and does not ship caniuse-lite; the lockfile reaches it only through the optional next peer and the development-only @react-router/dev fixture's Babel toolchain (browserslist), never through the required satori, @resvg/resvg-js, or react peers. The lockfile was moved from 1.0.30001828 to 1.0.30001829 so this disposition covers the version Socket resolved. Re-evaluate at the next Socket baseline capture.",
       "expiry": "2027-04-30T00:00:00Z",
-      "evidence": "socket-score-report.json; Socket CLI deep score of metaplate@0.8.4 captured 2026-11-25 (socket package score npm metaplate@0.8.4 --json); raw export sha256 374985ebce825156c6235ab3bcb698e28fc8e39297591e0355a0db6a9b125fd8; npm registry metadata for caniuse-lite@1.0.30001828 (_npmUser GitHub Actions, dist.attestations SLSA v1 provenance); file-by-file diff of the caniuse-lite 1.0.30001809 and 1.0.30001828 tarballs",
+      "evidence": "socket-score-report.json; Socket CLI deep score of metaplate@0.9.0 captured 2026-12-02 (socket package score npm metaplate@0.9.0 --json); raw export sha256 e00e3bd39286efea756f9a552031229d02c26f1711701e5aeebc301658319c35; npm registry metadata for caniuse-lite@1.0.30001829 (_npmUser GitHub Actions trusted publisher, dist.attestations SLSA v1 provenance, dist.integrity sha512-FeVvlaVr3r+cdHIYXyZhtVkqroSYjYaoNxItxQNjusurUE+IqODawDsbzk02HJgi2RdKiaGGFm+EKbXku+yITg==); file-by-file diff of the caniuse-lite 1.0.30001828 and 1.0.30001829 tarballs; prior review of the 1.0.30001809 to 1.0.30001828 encoding change",
       "verification": "npm audit --audit-level=high; npm audit signatures; package-lock.json registry/integrity checks; npm run check:package; Node 20/22/24 and Linux/Windows/macOS CI matrix"
     }
   ],

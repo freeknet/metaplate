@@ -93,6 +93,13 @@ Work through every row newer than the version you are on.
 `issue.guard` with an exhaustiveness check needs a case for each; nothing else
 changes, and both guards are off by default.
 
+Upgrading to 0.9.1 gives each `metaplate render` manifest entry an `inputs` list of
+the files the card read. Manifests written by earlier versions have none, so the first
+`--incremental` build after upgrading renders every image once. 0.9.1 is also tested
+against Satori 0.64.3, which snaps layout to device pixels as Chrome does: after
+`npm install satori@0.64`, compare your cards as described in
+[A safe upgrade](#a-safe-upgrade).
+
 Upgrading to 0.8.4 also changes every render-cache key and `--incremental` input
 hash once, because both now keep the copy's key order. A shared cache store misses
 once, and the first `--incremental` build renders every image. Published `?v=`

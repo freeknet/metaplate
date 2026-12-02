@@ -13,7 +13,7 @@ npx metaplate render og.render.mjs --out public
 ```
 
 While designing a plate, [`metaplate preview`](preview.md) serves the same
-module as a live gallery that reloads on every save.
+module as a live gallery that reloads on every save, image files included.
 
 ## A render module
 
@@ -448,7 +448,7 @@ One entry of the manifest written for
 | `bytes`, `sha256` | Length and lowercase hex SHA-256 of the file as read back from disk. |
 | `verified` | Whether `verifyImage` checked the file (`false` only when `format` is `null`). |
 | `inputHash` | Lowercase hex SHA-256 of everything known to determine the bytes (see [Incremental builds](#incremental-builds)), or `null` when the plate has no `fingerprint()` or the copy cannot be serialized. Added within schema version 1. |
-| `inputs` | The files the image read while it rendered, sorted by path, each with the lowercase hex SHA-256 of its contents (see [Files a card reads](#files-a-card-reads)). A path is relative to the directory the command ran in, with `/` separators and `../` for a file outside it; only a file on another Windows drive keeps an absolute path. Added within schema version 1. |
+| `inputs` | The files the image read while it rendered, sorted by path, each with the lowercase hex SHA-256 of its contents (see [Files a card reads](#files-a-card-reads)). A path is relative to the directory the command ran in, with `/` separators and `../` for a file outside it; a file that shares no root with it (another Windows drive, or a UNC path) keeps its absolute path. The manifest is published with the site unless `--manifest` points outside `DIR`, so these paths are too. Added within schema version 1. |
 
 Images appear in declaration order: jobs, then pages, then the default size
 before each variant.
@@ -485,10 +485,11 @@ A site with hundreds of pages re-renders every card on every build, though a
 typical change touches a few. `--incremental` renders only what changed. Each
 manifest entry records an `inputHash`: the SHA-256 of
 
-- the Metaplate version, and the installed `satori`, `@resvg/resvg-js`, and
-  `@resvg/resvg-wasm` versions, resolved from the render module's location;
+- the Metaplate version, and the installed `satori`, `@resvg/resvg-js`,
+  `@resvg/resvg-wasm`, and `takumi-js` versions, resolved from the render
+  module's location;
 - the image's path, route, and variant;
-- the plate's `fingerprint()` for that size: its renderer (`node` or `edge`),
+- the plate's `fingerprint()` for that size: its renderer (`node`, `edge`, or `takumi`),
   `revision`, size, output format, guard levels, the bytes of every font `fonts()`
   returns, the source text of `component` and of the other functions in the
   definition (such as an `output` encoder), and its `satori`, `emoji`, and
@@ -527,6 +528,10 @@ changes or disappears:
   as `logo ??= readImageAsset("logo.svg")` inside the component, records the
   file only for the card that created it. Share a file between cards with
   `fileImageLoader`, read it at the module's top level, or list it in `inputs`.
+  A file read outside any card counts for every render running in the process,
+  and for later ones: a second `runCli` render in the same process finds the
+  module already loaded, so its top-level reads are not made again but still
+  count.
 - **With plain `fs`.** List the files in the plate's `inputs` option, which
   receives the card's copy. Relative paths resolve against the directory the
   command runs in; a `file:` URL is read as is. A listed file that cannot be read
@@ -542,6 +547,18 @@ const og = createNodeOg({
 
 Fonts are covered already: the plate's fingerprint hashes the bytes `fonts()`
 returns.
+
+The manifest names each file by its path, so a file whose name or location
+should stay private needs `--manifest` outside the published `DIR`.
+
+A render repeated in one process, such as `runCli` called twice by a watch
+script, reuses the loaded module and whatever its loaders hold in memory: a card
+whose image file changed renders again, but draws the bytes loaded the first
+time, and records that it did, so the next build in a fresh process renders it
+once more with the new file. Files read outside any card also count for every
+later render in that process, even of another render module, so its cards can
+render again when the other module's files change. Run each build in its own
+process when files change between them.
 
 ### What the hash cannot see
 

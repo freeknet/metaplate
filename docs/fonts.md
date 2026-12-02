@@ -5,7 +5,7 @@ Loading font bytes for Satori from project files, Fontsource, npm packages, or y
 [Satori](https://github.com/vercel/satori#fonts) needs the actual bytes of every
 rendered face. It reads TTF, OTF, and WOFF, and from
 [Satori 0.55.0](https://github.com/vercel/satori/releases/tag/0.55.0) (the
-audited 0.63.2 included) also WOFF2; older releases in Metaplate's `satori`
+audited 0.64.3 included) also WOFF2; older releases in Metaplate's `satori`
 peer range do not, so the Fontsource loaders read the WOFF files, which every
 supported release parses. This is separate from a framework's CSS font setup:
 [`next/font`](https://nextjs.org/docs/app/getting-started/fonts), for example,
@@ -206,7 +206,7 @@ each run with the closest one.
 
 The keys are the language codes Satori passes, defined in its
 [`language.ts`](https://github.com/vercel/satori/blob/main/src/language.ts)
-and unchanged from Satori 0.38.2 (the oldest supported peer) through 0.63:
+and unchanged from Satori 0.38.2 (the oldest supported peer) through 0.64:
 
 | Code | Script (Unicode `Script_Extensions`) | Fontsource package |
 | --- | --- | --- |
