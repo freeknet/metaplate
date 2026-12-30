@@ -167,7 +167,7 @@
   },
   "overrides": {
     "esbuild": "^0.28.2",
-    "minimatch": "^11.0.10"
+    "minimatch": "^11.0.31"
   },
   "publishConfig": {
     "access": "public",
